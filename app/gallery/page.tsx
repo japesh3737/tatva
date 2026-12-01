@@ -1,9 +1,8 @@
 import React from "react";
 
-import Image from "next/image";
-import Link from "next/link";
-import { ArrowLeft } from "lucide-react";
 import { GalleryInteractive } from "@/components/ui/gallery-interactive";
+import { SiteHeader } from "@/components/site/site-header";
+import { SiteFooter } from "@/components/site/site-footer";
 
 export const metadata = {
   title: "Gallery | Tatva Studio",
@@ -16,17 +15,10 @@ export default function GalleryPage() {
   const projects = galleryData;
 
   return (
-    <main className="min-h-screen bg-[#3B0700] text-[#F6EAD8] bg-tatva-grain">
-      {/* Navigation Bar */}
-      <nav className="fixed top-0 left-0 right-0 z-50 bg-[#3B0700]/90 backdrop-blur-md border-b border-[#F6EAD8]/10 px-6 sm:px-12 py-5 flex items-center justify-between">
-        <Link href="/" className="inline-flex items-center gap-2 text-xs uppercase tracking-[0.2em] text-[#C59B6D] hover:text-[#F6EAD8] transition-colors font-mono">
-          <ArrowLeft className="w-4 h-4" />
-          <span>Back to Home</span>
-        </Link>
-        <span className="text-sm font-semibold tracking-[0.3em] uppercase" style={{ fontFamily: "Georgia, 'Times New Roman', serif" }}>Tatva Studio</span>
-      </nav>
+    <main className="min-h-screen bg-[#3B0700] text-[#F6EAD8] bg-tatva-grain flex flex-col">
+      <SiteHeader />
 
-      <div className="pt-32 pb-24 px-6 sm:px-12 max-w-[1600px] mx-auto">
+      <div className="pt-16 sm:pt-24 pb-24 px-6 sm:px-12 max-w-[1600px] mx-auto w-full flex-1">
         <div className="text-center max-w-3xl mx-auto mb-20">
           <span className="inline-block text-[11px] uppercase tracking-[0.35em] text-[#C59B6D] font-medium mb-3">
             Our Portfolio • हमारी कृतियाँ
@@ -51,6 +43,8 @@ export default function GalleryPage() {
           <GalleryInteractive projects={projects} />
         )}
       </div>
+
+      <SiteFooter />
     </main>
   );
 }

@@ -2,18 +2,19 @@ import type { Metadata } from "next";
 import "./globals.css";
 
 export const metadata: Metadata = {
-  title: "Tatva | Bespoke Interior Architecture & Design Studio",
+  title: "Tatva | Curated Workspaces & Bespoke Interior Architecture",
   description:
-    "Tatva transforms spaces into soulful sanctuaries through timeless materiality, thoughtful minimalism, and architectural precision.",
+    "Discover verified virtual addresses, coworking spaces, meeting rooms, private offices, and bespoke interior architecture with Tatva.",
   keywords: [
     "Tatva",
+    "Virtual Addresses",
+    "Coworking Spaces",
+    "Meeting Rooms",
+    "Private Offices",
     "Interior Design Studio",
     "Bespoke Interiors",
-    "Architecture",
-    "Luxury Homes",
     "Turnkey Execution",
-    "Hinglish",
-    "Ghar Ko Do Naya Roop"
+    "Ghar Ko Do Naya Roop",
   ],
 };
 

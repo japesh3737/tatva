@@ -1019,7 +1019,7 @@ export function PricingSection() {
             }}
             className="inline-flex items-center gap-3 px-8 py-4 bg-[#C59B6D] text-[#320700] hover:bg-[#F6EAD8] uppercase tracking-[0.25em] text-xs font-semibold transition-all duration-300 shadow-lg cursor-pointer"
           >
-            <span>BOOK A CONSULTATION →</span>
+            <span>SEND ENQUIRY →</span>
           </button>
         </div>
       </div>
