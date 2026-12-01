@@ -1,3 +1,5 @@
+import nodemailer from "nodemailer";
+
 export function generateReferenceId(prefix: "ENQ" | "PTR"): string {
   const now = new Date();
   const y = now.getUTCFullYear();
@@ -8,6 +10,40 @@ export function generateReferenceId(prefix: "ENQ" | "PTR"): string {
 }
 
 export async function forwardToWeb3Forms(payload: Record<string, unknown>) {
+  // 1. Prefer Gmail/Nodemailer if configured (matches /api/contact)
+  if (
+    process.env.EMAIL_USER &&
+    process.env.EMAIL_PASS &&
+    process.env.EMAIL_TO
+  ) {
+    try {
+      const transporter = nodemailer.createTransport({
+        service: "gmail",
+        auth: { user: process.env.EMAIL_USER, pass: process.env.EMAIL_PASS },
+      });
+
+      const lines = Object.entries(payload).map(
+        ([key, val]) => `${key}: ${String(val ?? "")}`
+      );
+
+      await transporter.sendMail({
+        from: process.env.EMAIL_USER,
+        to: process.env.EMAIL_TO,
+        replyTo: typeof payload.Email === "string" ? payload.Email : undefined,
+        subject:
+          typeof payload.subject === "string"
+            ? payload.subject
+            : "New Tatva Submission",
+        text: lines.join("\n"),
+      });
+
+      return { delivered: true as const };
+    } catch {
+      return { delivered: false, reason: "mail_error" as const };
+    }
+  }
+
+  // 2. Fallback to Web3Forms if access key is configured
   const accessKey =
     process.env.WEB3FORMS_ACCESS_KEY ||
     process.env.NEXT_PUBLIC_WEB3FORMS_ACCESS_KEY;

@@ -106,6 +106,16 @@ export function SiteFooter() {
                 </Link>
               </li>
               <li>
+                <Link href="/blog" className="hover:text-[#C59B6D] transition-colors">
+                  Tatva Journal (Blog)
+                </Link>
+              </li>
+              <li>
+                <Link href="/contact" className="hover:text-[#C59B6D] transition-colors">
+                  Contact Studio
+                </Link>
+              </li>
+              <li>
                 <Link href="/list-your-space" className="hover:text-[#C59B6D] transition-colors">
                   List Your Space (Partners)
                 </Link>

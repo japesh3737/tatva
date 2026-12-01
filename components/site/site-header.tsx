@@ -13,6 +13,7 @@ const NAV_LINKS = [
   { href: "/cities", label: "Cities" },
   { href: "/#interior-design", label: "Interior Design" },
   { href: "/gallery", label: "Gallery" },
+  { href: "/blog", label: "Blog" },
   { href: "/list-your-space", label: "List Your Space" },
 ];
 
