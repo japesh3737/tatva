@@ -13,6 +13,7 @@ import { scanFileBuffer, validateUploadFile } from "../lib/private-storage";
 import { computeCommissionFromRule } from "../lib/payments/gateway";
 import { buildCsv } from "../lib/csv";
 import { enquiryPayloadSchema, partnerApplicationSchema } from "../lib/validation";
+import { isTransientDbConnectionError, withDbRetry } from "../lib/db";
 
 describe("Section 6 Workflow Status Chains", () => {
   it("enforces Partner Application transitions", () => {
@@ -142,5 +143,29 @@ describe("Commission Rule Calculation & CSV Neutralization", () => {
   it("neutralizes spreadsheet formula prefixes in CSV export", () => {
     const csv = buildCsv(["Name", "Formula"], [["Alice", "=SUM(A1:A2)"]]);
     assert.ok(csv.includes("'=SUM(A1:A2)"));
+  });
+});
+
+describe("Neon / PostgreSQL Transient Connection Recovery", () => {
+  it("retries once on SqlState(E57P01) idle connection termination and rejects permanent errors", async () => {
+    assert.equal(
+      isTransientDbConnectionError(
+        new Error('Error in PostgreSQL connection: SqlState(E57P01) terminating connection due to administrator command')
+      ),
+      true
+    );
+    assert.equal(isTransientDbConnectionError(new Error("Unique constraint failed on slug")), false);
+
+    let attempts = 0;
+    const result = await withDbRetry(async () => {
+      attempts += 1;
+      if (attempts === 1) {
+        throw new Error("SqlState(E57P01): terminating connection due to administrator command");
+      }
+      return "recovered";
+    }, 1);
+
+    assert.equal(attempts, 2);
+    assert.equal(result, "recovered");
   });
 });

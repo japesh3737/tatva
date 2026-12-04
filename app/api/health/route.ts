@@ -1,5 +1,5 @@
 import { NextResponse } from "next/server";
-import { prisma, isDatabaseConfigured } from "@/lib/db";
+import { prisma, isDatabaseConfigured, withDbRetry } from "@/lib/db";
 
 export async function GET() {
   const configured = isDatabaseConfigured();
@@ -7,7 +7,7 @@ export async function GET() {
 
   if (configured) {
     try {
-      await prisma.$queryRaw`SELECT 1`;
+      await withDbRetry(() => prisma.$queryRaw`SELECT 1`, 1);
       dbReachable = true;
     } catch {
       dbReachable = false;
