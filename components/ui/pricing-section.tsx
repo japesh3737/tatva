@@ -1,6 +1,10 @@
 "use client";
 
-import React, { useState, useEffect } from "react";
+import React, { useState, useEffect, useRef, useCallback } from "react";
+import Image from "next/image";
+import Link from "next/link";
+import { TurnstileWidget } from "@/components/forms/turnstile-widget";
+import { trackTatvaEvent } from "@/lib/analytics";
 import {
   PRICING_WORKFLOW_STEPS,
   PRICING_PACKAGES,
@@ -48,29 +52,35 @@ export function PricingSection() {
   });
 
   // Continuous Navigation across all package images
-  const navigateNext = (e?: React.MouseEvent) => {
-    if (e) e.stopPropagation();
-    if (imageIndex < activeImages.length - 1) {
-      setImageIndex((prev) => prev + 1);
-    } else {
-      const nextPkgIndex = (activeIndex + 1) % PRICING_PACKAGES.length;
-      setActiveIndex(nextPkgIndex);
-      setImageIndex(0);
-    }
-  };
+  const navigateNext = useCallback(
+    (e?: React.MouseEvent) => {
+      if (e) e.stopPropagation();
+      if (imageIndex < activeImages.length - 1) {
+        setImageIndex((prev) => prev + 1);
+      } else {
+        const nextPkgIndex = (activeIndex + 1) % PRICING_PACKAGES.length;
+        setActiveIndex(nextPkgIndex);
+        setImageIndex(0);
+      }
+    },
+    [activeIndex, imageIndex, activeImages.length]
+  );
 
-  const navigatePrev = (e?: React.MouseEvent) => {
-    if (e) e.stopPropagation();
-    if (imageIndex > 0) {
-      setImageIndex((prev) => prev - 1);
-    } else {
-      const prevPkgIndex =
-        (activeIndex - 1 + PRICING_PACKAGES.length) % PRICING_PACKAGES.length;
-      const prevPkgImages = PRICING_PACKAGES[prevPkgIndex].images;
-      setActiveIndex(prevPkgIndex);
-      setImageIndex(prevPkgImages.length - 1);
-    }
-  };
+  const navigatePrev = useCallback(
+    (e?: React.MouseEvent) => {
+      if (e) e.stopPropagation();
+      if (imageIndex > 0) {
+        setImageIndex((prev) => prev - 1);
+      } else {
+        const prevPkgIndex =
+          (activeIndex - 1 + PRICING_PACKAGES.length) % PRICING_PACKAGES.length;
+        const prevPkgImages = PRICING_PACKAGES[prevPkgIndex].images;
+        setActiveIndex(prevPkgIndex);
+        setImageIndex(prevPkgImages.length - 1);
+      }
+    },
+    [activeIndex, imageIndex]
+  );
 
   const handleSelectPackage = (idx: number) => {
     setActiveIndex(idx);
@@ -93,7 +103,7 @@ export function PricingSection() {
 
     window.addEventListener("keydown", handleKeyDown);
     return () => window.removeEventListener("keydown", handleKeyDown);
-  }, [isRequestMode, activeIndex, imageIndex, activeImages.length]);
+  }, [isRequestMode, navigateNext, navigatePrev]);
 
   const handlePrevPackage = (e?: React.MouseEvent) => {
     e?.stopPropagation();
@@ -117,44 +127,71 @@ export function PricingSection() {
 
   const [isSubmitting, setIsSubmitting] = useState(false);
   const [formError, setFormError] = useState("");
+  const [referenceId, setReferenceId] = useState("");
+  const [consentAccepted, setConsentAccepted] = useState(false);
+  const [honeypot, setHoneypot] = useState("");
+  const [turnstileToken, setTurnstileToken] = useState("");
+  const formLoadedAtRef = useRef<number>(0);
+  const startedRef = useRef<boolean>(false);
+
+  useEffect(() => {
+    formLoadedAtRef.current = Date.now();
+  }, []);
 
   const handleFormSubmit = async (e: React.FormEvent) => {
     e.preventDefault();
-    setIsSubmitting(true);
     setFormError("");
+    if (!consentAccepted) {
+      setFormError("Please accept the Privacy Notice consent checkbox.");
+      return;
+    }
+
+    setIsSubmitting(true);
 
     try {
-      const response = await fetch("https://api.web3forms.com/submit", {
+      const response = await fetch("/api/enquiry", {
         method: "POST",
         headers: {
           "Content-Type": "application/json",
           Accept: "application/json",
         },
         body: JSON.stringify({
-          access_key: process.env.NEXT_PUBLIC_WEB3FORMS_ACCESS_KEY || "YOUR_ACCESS_KEY_HERE",
-          subject: `New Quotation Request for ${activePackage.name}`,
-          from_name: "Tatva Website",
-          "Selected Package": activePackage.name,
-          "Full Name": formData.fullName,
-          "Company Name": formData.companyName,
-          Email: formData.email,
-          Phone: formData.phone,
-          "Project Type": formData.projectType,
-          "Site Location": formData.location,
-          "Approx Area": formData.approxArea,
-          "Budget Range": formData.budgetRange,
-          "Project Description": formData.description,
+          vertical: "interior-design",
+          intent: "enquiry",
+          fullName: formData.fullName,
+          companyName: formData.companyName,
+          email: formData.email,
+          phone: formData.phone,
+          city: formData.location || "other",
+          microMarket: formData.location,
+          verticalDetails: {
+            engagementModel: activePackage.name,
+            propertyTypology: formData.projectType,
+            approximateAreaSqFt: formData.approxArea || "To be assessed",
+            budgetRange: formData.budgetRange || "Not specified",
+          },
+          notes: formData.description,
+          consentAccepted,
+          honeypot,
+          formLoadedAt: formLoadedAtRef.current,
+          turnstileToken,
         }),
       });
 
       const result = await response.json();
-      if (result.success) {
+      if (response.ok && result.success) {
+        setReferenceId(result.referenceId || "");
         setFormSubmitted(true);
+        trackTatvaEvent("enquiry_submit", {
+          vertical: "interior-design",
+          packageName: activePackage.name,
+          referenceId: result.referenceId,
+        });
       } else {
         setFormError(result.message || "Something went wrong.");
       }
-    } catch (err) {
-      setFormError("Failed to send request. Please try again.");
+    } catch {
+      setFormError("Failed to send enquiry. Please try again.");
     } finally {
       setIsSubmitting(false);
     }
@@ -182,7 +219,7 @@ export function PricingSection() {
         <div className="absolute top-12 left-12 font-mono text-[10px] text-[#F6EAD8] tracking-widest hidden sm:block">+ 00.120 / ARCH GRID</div>
         <div className="absolute top-12 right-12 font-mono text-[10px] text-[#F6EAD8] tracking-widest hidden sm:block">SPEC: REF-2026 +</div>
         <div className="absolute bottom-12 left-12 font-mono text-[10px] text-[#F6EAD8] tracking-widest hidden sm:block">+ ELEVATION LAYOUT</div>
-        <div className="absolute bottom-12 right-12 font-mono text-[10px] text-[#F6EAD8] tracking-widest hidden sm:block">TATTVA TIER SYSTEM +</div>
+        <div className="absolute bottom-12 right-12 font-mono text-[10px] text-[#F6EAD8] tracking-widest hidden sm:block">TATVA TIER SYSTEM +</div>
       </div>
 
       <div className="w-full max-w-[1560px] lg:w-[92vw] mx-auto px-4 sm:px-8 relative z-10">
@@ -202,7 +239,7 @@ export function PricingSection() {
             Choose the level of support your project needs.
           </h3>
           <p className="text-xs sm:text-base text-[#F6EAD8]/80 font-light leading-relaxed">
-            TATTVA offers tailored engagement models depending on whether your commercial space requires standalone architectural design, coordinated execution supervision, or complete end-to-end turnkey delivery.
+            TATVA offers tailored engagement models depending on whether your commercial space requires standalone architectural design, coordinated execution supervision, or complete end-to-end turnkey delivery.
           </p>
         </div>
 
@@ -264,15 +301,12 @@ export function PricingSection() {
                           : "opacity-0 scale-105 z-0 pointer-events-none"
                       }`}
                     >
-                      <img
-                        loading="lazy"
-                        decoding="async"
-                        width={800}
-                        height={600}
+                      <Image
+                        fill
+                        sizes="(max-width: 1024px) 100vw, 50vw"
                         src={imgObj.src}
                         alt={imgObj.alt}
-                        className="w-full h-full object-cover object-center"
-                        style={{ aspectRatio: "16/10" }}
+                        className="object-cover object-center"
                       />
                       <div className="absolute inset-0 bg-gradient-to-t from-[#4A0A00] via-[#4A0A00]/20 to-transparent" />
                     </div>
@@ -445,7 +479,7 @@ export function PricingSection() {
                       onClick={() => setIsRequestMode(true)}
                       className="flex-1 py-4 px-8 bg-[#C59B6D] text-[#320700] hover:bg-[#F6EAD8] uppercase tracking-[0.25em] text-xs font-semibold transition-all duration-300 shadow-md cursor-pointer flex items-center justify-center gap-2"
                     >
-                      <span>Request a Quote</span>
+                      <span>Send Enquiry</span>
                       <ArrowRight className="w-4 h-4" />
                     </button>
 
@@ -499,11 +533,16 @@ export function PricingSection() {
                       className="text-2xl sm:text-3xl font-light text-[#F6EAD8] mb-4"
                       style={{ fontFamily: "Georgia, 'Times New Roman', serif" }}
                     >
-                      Thank you for reaching out to TATTVA.
+                      Thank you for reaching out to TATVA.
                     </h4>
-                    <p className="text-sm text-[#F6EAD8]/85 font-light leading-relaxed mb-8">
-                      Your project details have been received. Our team will review your requirements for <strong className="text-[#C59B6D] font-semibold">{activePackage.name}</strong> and get in touch shortly.
+                    <p className="text-sm text-[#F6EAD8]/85 font-light leading-relaxed mb-4">
+                      Your project details have been saved. Our team will review your requirements for <strong className="text-[#C59B6D] font-semibold">{activePackage.name}</strong> and get in touch shortly.
                     </p>
+                    {referenceId && (
+                      <div className="inline-block px-4 py-2 mb-6 bg-[#320700] border border-[#C59B6D]/40 font-mono text-xs text-[#C59B6D]">
+                        REFERENCE ID: {referenceId}
+                      </div>
+                    )}
                     <button
                       onClick={() => {
                         setIsRequestMode(false);
@@ -659,9 +698,51 @@ export function PricingSection() {
                       />
                     </div>
 
-                    <div className="pt-4">
+                    <div className="space-y-4 pt-2">
+                      <div className="hidden" aria-hidden="true">
+                        <input
+                          type="text"
+                          tabIndex={-1}
+                          autoComplete="off"
+                          value={honeypot}
+                          onChange={(e) => setHoneypot(e.target.value)}
+                        />
+                      </div>
+
+                      <label className="flex items-start gap-3 p-3.5 bg-[#320700]/70 border border-[#F6EAD8]/15 text-xs text-[#F6EAD8]/85 cursor-pointer">
+                        <input
+                          type="checkbox"
+                          required
+                          checked={consentAccepted}
+                          onChange={(e) => {
+                            setConsentAccepted(e.target.checked);
+                            if (!startedRef.current) {
+                              startedRef.current = true;
+                              trackTatvaEvent("enquiry_start", {
+                                vertical: "interior-design",
+                                packageName: activePackage.name,
+                              });
+                            }
+                          }}
+                          className="mt-0.5 accent-[#C59B6D]"
+                        />
+                        <span>
+                          I consent to Tatva saving this enquiry and contacting me per the{" "}
+                          <Link
+                            href="/legal/privacy-policy"
+                            target="_blank"
+                            className="text-[#C59B6D] underline hover:text-[#F6EAD8]"
+                          >
+                            Privacy Notice
+                          </Link>
+                          . *
+                        </span>
+                      </label>
+
+                      <TurnstileWidget onToken={setTurnstileToken} />
+
                       {formError && (
-                        <div className="text-red-400 text-xs tracking-wider mb-4 text-center">
+                        <div role="alert" className="text-red-300 text-xs tracking-wider mb-2 text-center">
                           {formError}
                         </div>
                       )}
@@ -670,7 +751,7 @@ export function PricingSection() {
                         disabled={isSubmitting}
                         className="w-full py-4 bg-[#C59B6D] text-[#320700] hover:bg-[#F6EAD8] disabled:opacity-70 disabled:cursor-not-allowed uppercase tracking-[0.25em] text-xs font-semibold transition-all duration-300 shadow-md cursor-pointer"
                       >
-                        {isSubmitting ? "Sending..." : "Submit Consultation Request →"}
+                        {isSubmitting ? "Sending Enquiry..." : "Send Enquiry →"}
                       </button>
                     </div>
                   </form>
@@ -804,7 +885,7 @@ export function PricingSection() {
                     }}
                     className="w-full py-4 bg-[#C59B6D] text-[#320700] hover:bg-[#F6EAD8] uppercase tracking-[0.25em] text-xs font-semibold transition-all duration-300 shadow-md cursor-pointer flex items-center justify-center gap-2"
                   >
-                    <span>Request Quote for {pkg.name}</span>
+                    <span>Send Enquiry — {pkg.name}</span>
                     <ArrowRight className="w-4 h-4" />
                   </button>
                 </div>
@@ -1019,7 +1100,7 @@ export function PricingSection() {
             }}
             className="inline-flex items-center gap-3 px-8 py-4 bg-[#C59B6D] text-[#320700] hover:bg-[#F6EAD8] uppercase tracking-[0.25em] text-xs font-semibold transition-all duration-300 shadow-lg cursor-pointer"
           >
-            <span>BOOK A CONSULTATION →</span>
+            <span>SEND ENQUIRY →</span>
           </button>
         </div>
       </div>

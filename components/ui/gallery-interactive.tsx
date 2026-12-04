@@ -1,6 +1,7 @@
 "use client";
 
 import React, { useState } from "react";
+import Image from "next/image";
 import { X, ChevronLeft, ChevronRight } from "lucide-react";
 
 type Project = {
@@ -67,11 +68,12 @@ export function GalleryInteractive({ projects }: { projects: Project[] }) {
                   className="aspect-[4/3] overflow-hidden border border-[#F6EAD8]/10 group relative cursor-pointer"
                 >
                   <div className="absolute inset-0 bg-[#4A0A00] animate-pulse -z-10" />
-                  <img
+                  <Image
                     src={imgSrc}
                     alt={`${project.name} image ${imgIdx + 1}`}
-                    loading="lazy"
-                    className="w-full h-full object-cover transform transition-transform duration-700 group-hover:scale-105"
+                    fill
+                    sizes="(max-width: 640px) 100vw, (max-width: 1024px) 50vw, (max-width: 1280px) 33vw, 25vw"
+                    className="object-cover transform transition-transform duration-700 group-hover:scale-105"
                   />
                   <div className="absolute inset-0 bg-black/40 opacity-0 group-hover:opacity-100 transition-opacity duration-500 flex items-center justify-center">
                     <span className="text-[#F6EAD8] text-xs tracking-widest font-mono border border-[#F6EAD8]/50 px-4 py-2 backdrop-blur-sm bg-black/30">
@@ -109,10 +111,13 @@ export function GalleryInteractive({ projects }: { projects: Project[] }) {
 
           {/* Main Image */}
           <div className="relative max-w-[90vw] max-h-[90vh] flex items-center justify-center p-4">
-            <img
+            <Image
               src={selectedImage}
               alt="Fullscreen gallery view"
-              className="max-w-full max-h-[85vh] object-contain shadow-2xl border border-[#F6EAD8]/20"
+              width={1600}
+              height={1200}
+              sizes="90vw"
+              className="max-w-full max-h-[85vh] w-auto h-auto object-contain shadow-2xl border border-[#F6EAD8]/20"
               onClick={(e) => e.stopPropagation()}
             />
           </div>

@@ -4,7 +4,8 @@ import ContactForm from "./ContactForm";
 
 export const metadata = {
   title: "Contact | Tatva Studio",
-  description: "Get in touch with Tatva Studio by phone or email.",
+  description: "Get in touch with Tatva Studio by phone, email, or online enquiry.",
+  alternates: { canonical: "/contact" },
 };
 
 // Change these values if the contact details ever change.
