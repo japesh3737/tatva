@@ -219,7 +219,7 @@ export function PricingSection() {
         <div className="absolute top-12 left-12 font-mono text-[10px] text-[#F6EAD8] tracking-widest hidden sm:block">+ 00.120 / ARCH GRID</div>
         <div className="absolute top-12 right-12 font-mono text-[10px] text-[#F6EAD8] tracking-widest hidden sm:block">SPEC: REF-2026 +</div>
         <div className="absolute bottom-12 left-12 font-mono text-[10px] text-[#F6EAD8] tracking-widest hidden sm:block">+ ELEVATION LAYOUT</div>
-        <div className="absolute bottom-12 right-12 font-mono text-[10px] text-[#F6EAD8] tracking-widest hidden sm:block">TATTVA TIER SYSTEM +</div>
+        <div className="absolute bottom-12 right-12 font-mono text-[10px] text-[#F6EAD8] tracking-widest hidden sm:block">TATVA TIER SYSTEM +</div>
       </div>
 
       <div className="w-full max-w-[1560px] lg:w-[92vw] mx-auto px-4 sm:px-8 relative z-10">
@@ -239,7 +239,7 @@ export function PricingSection() {
             Choose the level of support your project needs.
           </h3>
           <p className="text-xs sm:text-base text-[#F6EAD8]/80 font-light leading-relaxed">
-            TATTVA offers tailored engagement models depending on whether your commercial space requires standalone architectural design, coordinated execution supervision, or complete end-to-end turnkey delivery.
+            TATVA offers tailored engagement models depending on whether your commercial space requires standalone architectural design, coordinated execution supervision, or complete end-to-end turnkey delivery.
           </p>
         </div>
 
@@ -533,7 +533,7 @@ export function PricingSection() {
                       className="text-2xl sm:text-3xl font-light text-[#F6EAD8] mb-4"
                       style={{ fontFamily: "Georgia, 'Times New Roman', serif" }}
                     >
-                      Thank you for reaching out to TATTVA.
+                      Thank you for reaching out to TATVA.
                     </h4>
                     <p className="text-sm text-[#F6EAD8]/85 font-light leading-relaxed mb-4">
                       Your project details have been saved. Our team will review your requirements for <strong className="text-[#C59B6D] font-semibold">{activePackage.name}</strong> and get in touch shortly.

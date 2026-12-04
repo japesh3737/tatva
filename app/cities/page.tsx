@@ -72,7 +72,7 @@ export default async function CitiesDirectoryPage() {
                     <div className="absolute inset-0 bg-gradient-to-t from-[#320700]/90 via-transparent to-transparent" />
                     <div className="absolute bottom-3 left-4 right-4 flex items-center justify-between">
                       <span className="text-[11px] font-mono uppercase tracking-widest text-[#C59B6D]">
-                        {citySpaces.length} Listed Spaces
+                        {citySpaces.length > 0 ? `${citySpaces.length} Listed Spaces` : "Enquire for Spaces"}
                       </span>
                       <span className="text-[10px] font-mono uppercase tracking-widest text-[#F6EAD8]/80">
                         {city.microMarkets.length} Micro-Markets

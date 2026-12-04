@@ -284,12 +284,20 @@ export function HomePageView({
                   </div>
 
                   <div className="text-right shrink-0">
-                    <span className="text-lg font-mono text-[#C59B6D] block">
-                      {String(count).padStart(2, "0")}
-                    </span>
-                    <span className="text-[10px] font-mono uppercase tracking-widest text-[#F6EAD8]/60">
-                      Spaces
-                    </span>
+                    {count > 0 ? (
+                      <>
+                        <span className="text-lg font-mono text-[#C59B6D] block">
+                          {String(count).padStart(2, "0")}
+                        </span>
+                        <span className="text-[10px] font-mono uppercase tracking-widest text-[#F6EAD8]/60">
+                          Spaces
+                        </span>
+                      </>
+                    ) : (
+                      <span className="text-[10px] font-mono uppercase tracking-widest text-[#C59B6D] block">
+                        Enquire →
+                      </span>
+                    )}
                   </div>
                 </Link>
               );
@@ -373,7 +381,7 @@ export function HomePageView({
             <div className="grid grid-cols-1 lg:grid-cols-12 gap-12 lg:gap-16 items-start">
               <div className="lg:col-span-5">
                 <span className="inline-block text-[11px] uppercase tracking-[0.35em] text-[#C59B6D] font-medium mb-4">
-                  About TATTVA • तत्व परिचय
+                  About TATVA • तत्व परिचय
                 </span>
                 <h2
                   className="text-3xl sm:text-5xl font-normal tracking-tight text-[#F6EAD8] leading-[1.15] mb-6"

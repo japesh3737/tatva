@@ -147,9 +147,6 @@ export function SiteFooter() {
               <Link href="/legal/refund-policy" className="hover:text-[#C59B6D] transition-colors">
                 Refund Policy
               </Link>
-              <Link href="/admin" className="hover:text-[#C59B6D] transition-colors font-mono">
-                Admin Operations
-              </Link>
             </div>
           </div>
 

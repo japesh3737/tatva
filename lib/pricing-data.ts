@@ -78,27 +78,27 @@ export const PRICING_PACKAGES: PricingPackage[] = [
     images: [
       {
         src: "/project-photos/design-only/WhatsApp Image 2026-09-24 at 8.25.50 PM.jpeg",
-        alt: "TATTVA Spatial Concept & Design Drafting Project Photo 1",
+        alt: "TATVA Spatial Concept & Design Drafting Project Photo 1",
         caption: "COMMERCIAL INTERIORS — Spatial concept & layout study"
       },
       {
         src: "/project-photos/design-only/WhatsApp Image 2026-09-24 at 8.26.13 PM.jpeg",
-        alt: "TATTVA 2D/3D Architectural Layout Project Photo 2",
+        alt: "TATVA 2D/3D Architectural Layout Project Photo 2",
         caption: "ARCHITECTURAL DRAFTING — 2D & 3D space planning"
       },
       {
         src: "/project-photos/design-only/WhatsApp Image 2026-09-24 at 8.26.31 PM.jpeg",
-        alt: "TATTVA Material & Finish Selection Project Photo 3",
+        alt: "TATVA Material & Finish Selection Project Photo 3",
         caption: "MATERIAL PALETTE — Finish & material selection"
       },
       {
         src: "/project-photos/design-only/WhatsApp Image 2026-09-24 at 8.27.05 PM.jpeg",
-        alt: "TATTVA Interior Lighting & Furniture Concept Photo 4",
+        alt: "TATVA Interior Lighting & Furniture Concept Photo 4",
         caption: "LIGHTING & FURNITURE — Fixture & furniture study"
       },
       {
         src: "/project-photos/design-only/WhatsApp Image 2026-09-24 at 8.27.19 PM.jpeg",
-        alt: "TATTVA Design Documentation Project Photo 5",
+        alt: "TATVA Design Documentation Project Photo 5",
         caption: "DESIGN DOCUMENTATION — Technical execution drawings"
       }
     ],
@@ -131,37 +131,37 @@ export const PRICING_PACKAGES: PricingPackage[] = [
     images: [
       {
         src: "/project-photos/design-execution/WhatsApp Image 2026-09-24 at 8.26.08 PM.jpeg",
-        alt: "TATTVA Coordinated Commercial Interior Execution Project Photo 1",
+        alt: "TATVA Coordinated Commercial Interior Execution Project Photo 1",
         caption: "COMMERCIAL INTERIORS — Coordinated site execution"
       },
       {
         src: "/project-photos/design-execution/WhatsApp Image 2026-09-24 at 8.26.39 PM.jpeg",
-        alt: "TATTVA On-Site Contractor Coordination Project Photo 2",
+        alt: "TATVA On-Site Contractor Coordination Project Photo 2",
         caption: "SITE SUPERVISION — On-site contractor coordination"
       },
       {
         src: "/project-photos/design-execution/WhatsApp Image 2026-09-24 at 8.26.44 PM.jpeg",
-        alt: "TATTVA Vendor & Procurement Supervision Project Photo 3",
+        alt: "TATVA Vendor & Procurement Supervision Project Photo 3",
         caption: "PROCUREMENT SUPPORT — Material & vendor oversight"
       },
       {
         src: "/project-photos/design-execution/WhatsApp Image 2026-09-24 at 8.26.45 PM.jpeg",
-        alt: "TATTVA Quality Check & Site Execution Project Photo 4",
+        alt: "TATVA Quality Check & Site Execution Project Photo 4",
         caption: "PROJECT EXECUTION — Structural & finishing quality check"
       },
       {
         src: "/project-photos/design-execution/WhatsApp Image 2026-09-24 at 8.26.50 PM.jpeg",
-        alt: "TATTVA Artisan Joinery Execution Project Photo 5",
+        alt: "TATVA Artisan Joinery Execution Project Photo 5",
         caption: "JOINERY DETAILS — Custom architectural woodwork"
       },
       {
         src: "/project-photos/design-execution/WhatsApp Image 2026-09-24 at 8.26.51 PM.jpeg",
-        alt: "TATTVA Spatial Finishing & Supervision Project Photo 6",
+        alt: "TATVA Spatial Finishing & Supervision Project Photo 6",
         caption: "FINISHING WORK — Spatial execution & site delivery"
       },
       {
         src: "/project-photos/design-execution/WhatsApp Image 2026-09-24 at 8.26.58 PM.jpeg",
-        alt: "TATTVA Progress Update & Site Delivery Project Photo 7",
+        alt: "TATVA Progress Update & Site Delivery Project Photo 7",
         caption: "SITE PROGRESS — Managed execution & installation"
       }
     ],
@@ -189,37 +189,37 @@ export const PRICING_PACKAGES: PricingPackage[] = [
     subtitle: "End-to-End Handover & Design-Build Delivery",
     indicator: "COMPLETE DELIVERY",
     idealFor: "Ideal for clients looking for complete design-to-handover support.",
-    whoIsItFor: "For clients who want TATTVA to manage the project from initial design through final handover.",
+    whoIsItFor: "For clients who want TATVA to manage the project from initial design through final handover.",
     summary: "End-to-end design, coordination, procurement and project delivery based on the agreed scope.",
     images: [
       {
         src: "/project-photos/turnkey/WhatsApp Image 2026-09-24 at 8.26.16 PM.jpeg",
-        alt: "TATTVA Completed Turnkey Commercial Interior Project Photo 1",
+        alt: "TATVA Completed Turnkey Commercial Interior Project Photo 1",
         caption: "TURNKEY PROJECT — Completed commercial space handover"
       },
       {
         src: "/project-photos/turnkey/WhatsApp Image 2026-09-24 at 8.26.49 PM.jpeg",
-        alt: "TATTVA Turnkey Finished Space Handover Project Photo 2",
+        alt: "TATVA Turnkey Finished Space Handover Project Photo 2",
         caption: "EXECUTIVE INTERIORS — Turnkey design & build delivery"
       },
       {
         src: "/project-photos/turnkey/WhatsApp Image 2026-09-24 at 8.26.59 PM.jpeg",
-        alt: "TATTVA Turnkey Commercial Architecture Project Photo 3",
+        alt: "TATVA Turnkey Commercial Architecture Project Photo 3",
         caption: "COMMERCIAL ARCHITECTURE — End-to-end space transformation"
       },
       {
         src: "/project-photos/turnkey/WhatsApp Image 2026-09-24 at 8.27.02 PM.jpeg",
-        alt: "TATTVA Material & MEP Coordination Project Photo 4",
+        alt: "TATVA Material & MEP Coordination Project Photo 4",
         caption: "MEP & FINISHES — Integrated civil & services execution"
       },
       {
         src: "/project-photos/turnkey/WhatsApp Image 2026-09-24 at 8.27.48 PM.jpeg",
-        alt: "TATTVA Completed Executive Interior Handover Project Photo 5",
+        alt: "TATVA Completed Executive Interior Handover Project Photo 5",
         caption: "COMPLETED HANDOVER — Bespoke corporate interior"
       },
       {
         src: "/project-photos/turnkey/WhatsApp Image 2026-09-24 at 8.27.51 PM.jpeg",
-        alt: "TATTVA Finished Commercial Project Delivery Photo 6",
+        alt: "TATVA Finished Commercial Project Delivery Photo 6",
         caption: "FINISHED SPACE — Ready-to-occupy turnkey delivery"
       }
     ],
@@ -320,9 +320,9 @@ export const PACKAGE_COMPARISON_DATA: ComparisonRow[] = [
 export const PRICING_FAQS: FAQItem[] = [
   {
     id: "faq-1",
-    question: "How is TATTVA's pricing calculated?",
+    question: "How is TATVA's pricing calculated?",
     answer:
-      "Commercial interior pricing at TATTVA is project-specific and tier-based. Indicative design-only engagement ranges from ₹2.5L–₹5L. Design + Execution starts from ₹8L alongside execution cost, while Turnkey projects typically start from ₹25L. Detailed final quotations are prepared after analyzing site dimensions, materials, and execution scope."
+      "Commercial interior pricing at TATVA is project-specific and tier-based. Indicative design-only engagement ranges from ₹2.5L–₹5L. Design + Execution starts from ₹8L alongside execution cost, while Turnkey projects typically start from ₹25L. Detailed final quotations are prepared after analyzing site dimensions, materials, and execution scope."
   },
   {
     id: "faq-2",
@@ -350,13 +350,13 @@ export const PRICING_FAQS: FAQItem[] = [
   },
   {
     id: "faq-6",
-    question: "Does TATTVA coordinate contractors and vendors?",
+    question: "Does TATVA coordinate contractors and vendors?",
     answer:
       "Yes, contractor and vendor coordination is included in both our Design + Execution and Turnkey packages. In Design-Only, execution management remains with the client."
   },
   {
     id: "faq-7",
-    question: "Does TATTVA provide site visits or site assessments?",
+    question: "Does TATVA provide site visits or site assessments?",
     answer:
       "Site assessments and consultation are included as an integral part of our Turnkey package, and site coordination/supervision support is provided throughout the Design + Execution workflow."
   },
@@ -372,7 +372,7 @@ export const ABOUT_TATTVA_CONTENT = {
   tagline: "Designing Spaces with Purpose.",
   title: "Purposeful Commercial Interior Architecture",
   paragraphs: [
-    "TATTVA approaches commercial interior design with a focus on purpose, functionality and thoughtful visual expression.",
+    "TATVA approaches commercial interior design with a focus on purpose, functionality and thoughtful visual expression.",
     "From corporate workplaces and retail environments to hospitality, healthcare and professional spaces, our approach is centred on creating environments that work for the people and businesses they serve.",
     "We bring together space planning, material selection, visualization and execution-focused thinking to develop interiors that are refined, functional and tailored to each project's requirements."
   ]
