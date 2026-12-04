@@ -18,6 +18,8 @@ const patchPaymentSchema = z.object({
   ]),
   manualReference: z.string().trim().max(160).optional(),
   paymentMethod: z.string().trim().max(80).optional(),
+  refundAmount: z.union([z.number().nonnegative(), z.string()]).nullable().optional(),
+  refundDetails: z.string().max(1000).optional(),
   notes: z.string().max(1000).optional(),
 });
 
@@ -70,15 +72,27 @@ export async function PATCH(
   }
 
   const isVerified = d.status === "PAID" || d.status === "MANUALLY_VERIFIED";
+  const statusChanged = d.status !== existing.status;
   const now = new Date();
 
   const updated = await prisma.payment.update({
     where: { id },
     data: {
       status: d.status as PaymentStatus,
+      ...(statusChanged ? { statusChangedAt: now } : {}),
       manualReference: nextManualRef,
       ...(d.paymentMethod !== undefined ? { paymentMethod: d.paymentMethod } : {}),
       ...(d.notes !== undefined ? { notes: d.notes } : {}),
+      ...(d.refundDetails !== undefined ? { refundDetails: d.refundDetails } : {}),
+      ...(d.refundAmount !== undefined
+        ? {
+            refundAmount:
+              d.refundAmount !== null && String(d.refundAmount).trim() !== ""
+                ? String(Number(d.refundAmount).toFixed(2))
+                : null,
+          }
+        : {}),
+      ...(d.status === "REFUNDED" ? { refundedAt: now } : {}),
       verifiedByAdminId: isVerified ? auth.admin.id : existing.verifiedByAdminId,
       verifiedAt: isVerified ? existing.verifiedAt ?? now : existing.verifiedAt,
       paidAt: isVerified ? existing.paidAt ?? now : existing.paidAt,

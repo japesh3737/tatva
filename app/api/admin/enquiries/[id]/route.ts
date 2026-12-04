@@ -65,6 +65,10 @@ export async function PATCH(
   }
 
   if (data.addCandidateListingId) {
+    const listingRow = await prisma.workspaceListing.findUnique({
+      where: { id: data.addCandidateListingId },
+      select: { propertyId: true },
+    });
     await prisma.enquiryCandidateListing.upsert({
       where: {
         enquiryId_listingId: {
@@ -72,10 +76,15 @@ export async function PATCH(
           listingId: data.addCandidateListingId,
         },
       },
-      update: { note: data.candidateNote ?? undefined, addedBy: auth.admin.email },
+      update: {
+        note: data.candidateNote ?? undefined,
+        addedBy: auth.admin.email,
+        propertyId: listingRow?.propertyId ?? null,
+      },
       create: {
         enquiryId: id,
         listingId: data.addCandidateListingId,
+        propertyId: listingRow?.propertyId ?? null,
         note: data.candidateNote,
         addedBy: auth.admin.email,
       },
@@ -88,17 +97,20 @@ export async function PATCH(
     });
   }
 
+  const statusChanged = data.status && data.status !== existing.status;
+
   const updated = await prisma.enquiry.update({
     where: { id },
     data: {
       ...(data.status ? { status: data.status as EnquiryStatus } : {}),
+      ...(statusChanged ? { statusChangedAt: new Date() } : {}),
       ...(data.assignedAdminId !== undefined ? { assignedAdminId: data.assignedAdminId } : {}),
       ...(data.internalNotes !== undefined ? { internalNotes: data.internalNotes } : {}),
     },
     include: {
       assignedAdmin: { select: { id: true, name: true, email: true } },
       spaceListing: { select: { id: true, slug: true, title: true } },
-      candidateListings: {
+      candidateProperties: {
         include: {
           listing: { select: { id: true, slug: true, title: true, microMarket: true } },
         },

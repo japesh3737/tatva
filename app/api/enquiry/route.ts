@@ -63,7 +63,6 @@ export async function POST(request: Request) {
     const verticalTag = getVerticalTag(data.vertical);
     const verticalLabel = getVerticalLabel(data.vertical);
 
-    // Resolve optional City and Published SpaceListing relations
     const [cityRow, listingRow, privacyDoc] = await Promise.all([
       data.city
         ? prisma.city.findUnique({ where: { slug: data.city }, select: { id: true, name: true } })
@@ -71,7 +70,7 @@ export async function POST(request: Request) {
       data.spaceSlug
         ? prisma.workspaceListing.findUnique({
             where: { slug: data.spaceSlug },
-            select: { id: true, title: true },
+            select: { id: true, title: true, partnerId: true },
           })
         : null,
       prisma.legalDocument.findUnique({
@@ -81,6 +80,7 @@ export async function POST(request: Request) {
     ]);
 
     const now = new Date();
+    const retentionUntil = new Date(now.getTime() + 365 * 24 * 60 * 60 * 1000);
     const privacyVersion = privacyDoc?.version ?? "v1.0-placeholder";
 
     if (data.intent === "booking_request") {
@@ -90,10 +90,11 @@ export async function POST(request: Request) {
           ? new Date(data.requestedDate)
           : null;
 
-      // 1. Save to PostgreSQL FIRST — never lose a booking request
+      // 1. Save to PostgreSQL FIRST
       const booking = await prisma.bookingRequest.create({
         data: {
           referenceId,
+          partnerId: listingRow?.partnerId ?? null,
           spaceListingId: listingRow?.id ?? null,
           customerName: data.fullName,
           customerEmail: data.email,
@@ -102,12 +103,14 @@ export async function POST(request: Request) {
           vertical: verticalEnum,
           requestedDate: parsedDate,
           durationLabel: data.durationLabel || null,
-          seatsOrQuantity: data.seatsOrQuantity ?? null,
+          attendees: data.seatsOrQuantity ?? null,
           notes: data.notes || null,
-          consentAccepted: true,
+          consentToContact: true,
           consentTimestamp: now,
           privacyPolicyVersion: privacyVersion,
           status: "NEW",
+          statusChangedAt: now,
+          retentionUntil,
         },
       });
 
@@ -128,7 +131,7 @@ export async function POST(request: Request) {
           Space: listingRow?.title || data.spaceName || "Open to curated recommendations",
           "Requested Date": data.requestedDate || "Flexible",
           Duration: data.durationLabel || "Not specified",
-          "Seats / Quantity": data.seatsOrQuantity ?? "Not specified",
+          Attendees: data.seatsOrQuantity ?? "Not specified",
           ...data.verticalDetails,
           Notes: data.notes || "",
         },
@@ -154,13 +157,14 @@ export async function POST(request: Request) {
 
     // Standard Customer Enquiry
     const referenceId = generateReferenceId("ENQ");
+    const sourcePage = data.spaceSlug ? `/spaces/${data.spaceSlug}` : "/enquire";
 
-    // 1. Save to PostgreSQL FIRST — never lose an enquiry
+    // 1. Save to PostgreSQL FIRST
     const enquiry = await prisma.enquiry.create({
       data: {
         referenceId,
         vertical: verticalEnum,
-        source: data.spaceSlug ? "SPACE_DETAIL" : "ENQUIRY_FORM",
+        sourcePage,
         fullName: data.fullName,
         email: data.email,
         phone: data.phone,
@@ -171,13 +175,15 @@ export async function POST(request: Request) {
         spaceListingId: listingRow?.id ?? null,
         spaceSlug: data.spaceSlug || null,
         spaceName: listingRow?.title || data.spaceName || null,
-        verticalDetails: data.verticalDetails as object,
+        requirements: data.verticalDetails as object,
         notes: data.notes || null,
-        consentAccepted: true,
+        consentToContact: true,
         consentTimestamp: now,
         privacyPolicyVersion: privacyVersion,
         status: "NEW",
+        statusChangedAt: now,
         sourceIpHash: ipHash,
+        retentionUntil,
       },
     });
 

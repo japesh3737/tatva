@@ -20,18 +20,16 @@ interface ListingItem {
   pricingLabel: string;
   status: string;
   featured: boolean;
-  isPlaceholder: boolean;
-  isPricePlaceholder: boolean;
   approvedAt: string | null;
   expiresAt: string | null;
   city: { id: string; slug: string; name: string };
   virtualAddressService: {
-    mailingAddressAvailable: boolean;
-    mailingAddressConfirmedByProvider: boolean;
+    mailingAvailable: boolean;
+    mailingConfirmed: boolean;
     registeredOfficeAvailable: boolean;
-    registeredOfficeConfirmedByProvider: boolean;
-    gstRegistrationAvailable: boolean;
-    gstConfirmedByProvider: boolean;
+    registeredOfficeConfirmed: boolean;
+    gstUseAvailable: boolean;
+    gstUseConfirmed: boolean;
   } | null;
 }
 
@@ -142,12 +140,12 @@ export function AdminListingsTab() {
         ...(vertical === "VIRTUAL_ADDRESS"
           ? {
               virtualAddressService: {
-                mailingAddressAvailable: true,
-                mailingAddressConfirmedByProvider: false,
+                mailingAvailable: false,
+                mailingConfirmed: false,
                 registeredOfficeAvailable: false,
-                registeredOfficeConfirmedByProvider: false,
-                gstRegistrationAvailable: false,
-                gstConfirmedByProvider: false,
+                registeredOfficeConfirmed: false,
+                gstUseAvailable: false,
+                gstUseConfirmed: false,
               },
             }
           : {}),
@@ -354,11 +352,6 @@ export function AdminListingsTab() {
                     <span className="text-[10px] font-mono text-[#F6EAD8]/60">
                       {l.city.name} • {l.microMarket}
                     </span>
-                    {l.isPlaceholder && (
-                      <span className="px-2 py-0.5 bg-[#4A0A00] border border-amber-400/40 text-amber-200 text-[10px] font-mono">
-                        Placeholder
-                      </span>
-                    )}
                     {l.featured && (
                       <span className="px-2 py-0.5 bg-[#C59B6D] text-[#320700] text-[10px] font-mono font-semibold">
                         FEATURED
@@ -400,12 +393,13 @@ export function AdminListingsTab() {
                   <label className="inline-flex items-center gap-1.5 cursor-pointer">
                     <input
                       type="checkbox"
-                      checked={l.virtualAddressService.mailingAddressConfirmedByProvider}
+                      checked={l.virtualAddressService.mailingConfirmed}
                       onChange={(e) =>
                         updateListing(l.id, {
                           virtualAddressService: {
                             ...l.virtualAddressService!,
-                            mailingAddressConfirmedByProvider: e.target.checked,
+                            mailingAvailable: true,
+                            mailingConfirmed: e.target.checked,
                           },
                         })
                       }
@@ -415,12 +409,13 @@ export function AdminListingsTab() {
                   <label className="inline-flex items-center gap-1.5 cursor-pointer">
                     <input
                       type="checkbox"
-                      checked={l.virtualAddressService.registeredOfficeConfirmedByProvider}
+                      checked={l.virtualAddressService.registeredOfficeConfirmed}
                       onChange={(e) =>
                         updateListing(l.id, {
                           virtualAddressService: {
                             ...l.virtualAddressService!,
-                            registeredOfficeConfirmedByProvider: e.target.checked,
+                            registeredOfficeAvailable: true,
+                            registeredOfficeConfirmed: e.target.checked,
                           },
                         })
                       }
@@ -430,12 +425,13 @@ export function AdminListingsTab() {
                   <label className="inline-flex items-center gap-1.5 cursor-pointer">
                     <input
                       type="checkbox"
-                      checked={l.virtualAddressService.gstConfirmedByProvider}
+                      checked={l.virtualAddressService.gstUseConfirmed}
                       onChange={(e) =>
                         updateListing(l.id, {
                           virtualAddressService: {
                             ...l.virtualAddressService!,
-                            gstConfirmedByProvider: e.target.checked,
+                            gstUseAvailable: true,
+                            gstUseConfirmed: e.target.checked,
                           },
                         })
                       }

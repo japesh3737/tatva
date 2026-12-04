@@ -56,21 +56,27 @@ export async function POST(req: Request) {
       select: { version: true },
     });
 
+    const now = new Date();
+    const retentionUntil = new Date(now.getTime() + 365 * 24 * 60 * 60 * 1000);
+
     // 1. Save to PostgreSQL FIRST
     const enquiry = await prisma.enquiry.create({
       data: {
         referenceId,
         vertical: "INTERIOR_DESIGN",
-        source: "CONTACT_FORM",
+        sourcePage: "/contact",
         fullName: data.name,
         email: data.email,
         phone: data.phone || "Not provided",
+        requirements: { source: "CONTACT_FORM" },
         notes: data.message,
-        consentAccepted: true,
-        consentTimestamp: new Date(),
+        consentToContact: true,
+        consentTimestamp: now,
         privacyPolicyVersion: privacyDoc?.version ?? "v1.0-placeholder",
         status: "NEW",
+        statusChangedAt: now,
         sourceIpHash: ipHash,
+        retentionUntil,
       },
     });
 

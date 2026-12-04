@@ -39,7 +39,7 @@ interface ApplicationItem {
   requestedInfoNote: string | null;
   emailDelivered: boolean;
   createdAt: string;
-  files: PartnerFileItem[];
+  privateDocuments: PartnerFileItem[];
 }
 
 export function AdminApplicationsTab() {
@@ -242,14 +242,16 @@ export function AdminApplicationsTab() {
                 </div>
 
                 {/* Private Uploaded Files */}
-                {item.files.length > 0 && (
+                {item.privateDocuments?.length > 0 && (
                   <div className="p-3 bg-[#4A0A00]/60 border border-[#F6EAD8]/10 space-y-2">
                     <div className="text-[10px] font-mono uppercase tracking-wider text-[#C59B6D] flex items-center gap-1.5">
                       <FileLock2 className="w-3.5 h-3.5" />
-                      <span>Private Files ({item.files.length}) — Admin-Authenticated Access Only</span>
+                      <span>
+                        Private Files ({item.privateDocuments.length}) — Admin-Authenticated Access Only
+                      </span>
                     </div>
                     <div className="flex flex-wrap gap-2">
-                      {item.files.map((f) => (
+                      {item.privateDocuments.map((f) => (
                         <a
                           key={f.id}
                           href={`/api/admin/files/${f.id}`}

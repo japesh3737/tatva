@@ -20,24 +20,21 @@ const patchListingSchema = z.object({
     .optional(),
   title: z.string().trim().min(3).max(200).optional(),
   pricingLabel: z.string().trim().max(120).optional(),
-  basePricePaisa: z.number().int().nonnegative().nullable().optional(),
-  isPricePlaceholder: z.boolean().optional(),
-  isPlaceholder: z.boolean().optional(),
+  baseRate: z.union([z.number().nonnegative(), z.string()]).nullable().optional(),
   featured: z.boolean().optional(),
   expiresAt: z.string().nullable().optional(),
   moderationNotes: z.string().max(2000).optional(),
   virtualAddressService: z
     .object({
-      mailingAddressAvailable: z.boolean(),
-      mailingAddressConfirmedByProvider: z.boolean(),
+      mailingAvailable: z.boolean(),
+      mailingConfirmed: z.boolean(),
       mailingNotes: z.string().nullable().optional(),
       registeredOfficeAvailable: z.boolean(),
-      registeredOfficeConfirmedByProvider: z.boolean(),
+      registeredOfficeConfirmed: z.boolean(),
       registeredOfficeNotes: z.string().nullable().optional(),
-      gstRegistrationAvailable: z.boolean(),
-      gstConfirmedByProvider: z.boolean(),
-      gstNotes: z.string().nullable().optional(),
-      isPlaceholder: z.boolean().optional(),
+      gstUseAvailable: z.boolean(),
+      gstUseConfirmed: z.boolean(),
+      gstUseNotes: z.string().nullable().optional(),
     })
     .optional(),
 });
@@ -97,6 +94,7 @@ export async function PATCH(
   let approvedAt = existing.approvedAt;
   let approvedById = existing.approvedById;
   let publishedAt = existing.publishedAt;
+  const statusChanged = data.status && data.status !== existing.status;
 
   if (data.status === "APPROVED") {
     approvedAt = now;
@@ -109,17 +107,22 @@ export async function PATCH(
     publishedAt = now;
   }
 
+  const baseRateDecimal =
+    data.baseRate === undefined
+      ? undefined
+      : data.baseRate === null || String(data.baseRate).trim() === ""
+      ? null
+      : String(Number(data.baseRate).toFixed(2));
+
   const updated = await prisma.workspaceListing.update({
     where: { id },
     data: {
       ...(data.status ? { status: data.status as ListingStatus } : {}),
+      ...(statusChanged ? { statusChangedAt: now } : {}),
+      lastUpdatedAt: now,
       ...(data.title !== undefined ? { title: data.title } : {}),
       ...(data.pricingLabel !== undefined ? { pricingLabel: data.pricingLabel } : {}),
-      ...(data.basePricePaisa !== undefined ? { basePricePaisa: data.basePricePaisa } : {}),
-      ...(data.isPricePlaceholder !== undefined
-        ? { isPricePlaceholder: data.isPricePlaceholder }
-        : {}),
-      ...(data.isPlaceholder !== undefined ? { isPlaceholder: data.isPlaceholder } : {}),
+      ...(baseRateDecimal !== undefined ? { baseRate: baseRateDecimal } : {}),
       ...(data.featured !== undefined ? { featured: data.featured } : {}),
       ...(data.moderationNotes !== undefined ? { moderationNotes: data.moderationNotes } : {}),
       ...(data.expiresAt !== undefined
@@ -133,14 +136,43 @@ export async function PATCH(
             virtualAddressService: {
               upsert: {
                 create: {
+                  propertyId: existing.propertyId,
                   ...data.virtualAddressService,
-                  providerConfirmedBy: auth.admin.email,
-                  providerConfirmedAt: now,
+                  mailingConfirmedBy: data.virtualAddressService.mailingConfirmed
+                    ? auth.admin.email
+                    : null,
+                  mailingConfirmedAt: data.virtualAddressService.mailingConfirmed ? now : null,
+                  registeredOfficeConfirmedBy: data.virtualAddressService
+                    .registeredOfficeConfirmed
+                    ? auth.admin.email
+                    : null,
+                  registeredOfficeConfirmedAt: data.virtualAddressService
+                    .registeredOfficeConfirmed
+                    ? now
+                    : null,
+                  gstUseConfirmedBy: data.virtualAddressService.gstUseConfirmed
+                    ? auth.admin.email
+                    : null,
+                  gstUseConfirmedAt: data.virtualAddressService.gstUseConfirmed ? now : null,
                 },
                 update: {
                   ...data.virtualAddressService,
-                  providerConfirmedBy: auth.admin.email,
-                  providerConfirmedAt: now,
+                  mailingConfirmedBy: data.virtualAddressService.mailingConfirmed
+                    ? auth.admin.email
+                    : null,
+                  mailingConfirmedAt: data.virtualAddressService.mailingConfirmed ? now : null,
+                  registeredOfficeConfirmedBy: data.virtualAddressService
+                    .registeredOfficeConfirmed
+                    ? auth.admin.email
+                    : null,
+                  registeredOfficeConfirmedAt: data.virtualAddressService
+                    .registeredOfficeConfirmed
+                    ? now
+                    : null,
+                  gstUseConfirmedBy: data.virtualAddressService.gstUseConfirmed
+                    ? auth.admin.email
+                    : null,
+                  gstUseConfirmedAt: data.virtualAddressService.gstUseConfirmed ? now : null,
                 },
               },
             },
@@ -153,6 +185,17 @@ export async function PATCH(
       virtualAddressService: true,
     },
   });
+
+  if (data.status) {
+    await prisma.property.update({
+      where: { id: existing.propertyId },
+      data: {
+        status: data.status as ListingStatus,
+        ...(statusChanged ? { statusChangedAt: now } : {}),
+        lastUpdatedAt: now,
+      },
+    });
+  }
 
   await writeAuditLog({
     actor: auth.admin,

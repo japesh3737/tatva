@@ -28,6 +28,7 @@ export async function GET(request: Request) {
 
   const rows = await prisma.partnerApplication.findMany({
     where: {
+      deletedAt: null,
       ...(status ? { status: status as PartnerApplicationStatus } : {}),
       ...(city ? { citySlug: city } : {}),
       ...(q
@@ -45,7 +46,7 @@ export async function GET(request: Request) {
     include: {
       assignedAdmin: { select: { id: true, name: true, email: true } },
       packagePlan: { select: { id: true, name: true, tier: true } },
-      files: {
+      privateDocuments: {
         select: {
           id: true,
           category: true,
@@ -67,6 +68,7 @@ export async function GET(request: Request) {
       [
         "Reference ID",
         "Status",
+        "Status Changed At",
         "Payment Status",
         "Organization",
         "Contact Name",
@@ -80,11 +82,12 @@ export async function GET(request: Request) {
         "Package",
         "Files Count",
         "Email Delivered",
-        "Created At",
+        "Submitted At",
       ],
       rows.map((r) => [
         r.referenceId,
         r.status,
+        r.statusChangedAt,
         r.paymentStatus,
         r.organizationName,
         r.contactName,
@@ -96,9 +99,9 @@ export async function GET(request: Request) {
         Array.isArray(r.verticals) ? (r.verticals as string[]).join("; ") : "",
         r.capacitySummary,
         r.packagePlan?.name || "",
-        r.files.length,
+        r.privateDocuments.length,
         r.emailDelivered ? "Yes" : "No",
-        r.createdAt,
+        r.submittedAt,
       ])
     );
     return new NextResponse(csv, {

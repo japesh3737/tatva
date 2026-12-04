@@ -16,6 +16,8 @@ const cityPatchSchema = z.object({
 const cityCreateSchema = z.object({
   slug: z.string().trim().min(2).max(80),
   name: z.string().trim().min(2).max(100),
+  state: z.string().trim().min(2).max(100),
+  country: z.string().trim().max(100).optional().default("India"),
   regionLabel: z.string().trim().min(2).max(120),
   tagline: z.string().trim().min(2).max(200),
   description: z.string().trim().min(10).max(1000),
@@ -60,10 +62,13 @@ export async function POST(request: Request) {
     data: {
       slug,
       name: d.name,
+      state: d.state,
+      country: d.country,
       regionLabel: d.regionLabel,
       tagline: d.tagline,
       description: d.description,
-      heroImage: d.heroImage || "/project-photos/turnkey/WhatsApp Image 2026-09-24 at 8.26.16 PM.jpeg",
+      heroImage:
+        d.heroImage || "/project-photos/turnkey/WhatsApp Image 2026-09-24 at 8.26.16 PM.jpeg",
       isActive: true,
       isLaunchCity: d.isLaunchCity,
       isPlaceholder: d.isPlaceholder,
@@ -75,7 +80,7 @@ export async function POST(request: Request) {
     action: "CITY_CREATED",
     entityType: "City",
     entityId: created.id,
-    summary: `Created city ${created.name} (${created.slug})`,
+    summary: `Created city ${created.name}, ${created.state} (${created.slug})`,
     afterData: created,
     ipAddress: getClientIp(request),
   });

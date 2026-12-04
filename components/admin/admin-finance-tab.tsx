@@ -8,7 +8,7 @@ import {
   getStatusLabel,
   getStatusTone,
 } from "@/lib/workflows";
-import { formatInrFromPaisa, statusBadgeClass } from "./admin-types";
+import { formatInrDecimal, statusBadgeClass } from "./admin-types";
 
 interface PackagePlanItem {
   id: string;
@@ -16,11 +16,14 @@ interface PackagePlanItem {
   name: string;
   tier: string;
   billingCycle: string;
-  priceInrPaisa: number | null;
+  fee: string | null;
+  currency: string;
+  taxTreatment: string | null;
   listingLimit: number;
   featuredSlots: number;
   description: string;
   benefits: string[];
+  currentVersion: number;
   isActive: boolean;
   isPlaceholder: boolean;
 }
@@ -30,10 +33,11 @@ interface CommissionRuleItem {
   name: string;
   vertical: string | null;
   packageTier: string | null;
+  basis: string;
   rateType: string;
-  rateBasisPoints: number | null;
-  flatAmountPaisa: number | null;
-  minCommissionPaisa: number | null;
+  value: string;
+  currency: string;
+  minCommission: string | null;
   priority: number;
   isActive: boolean;
   isPlaceholder: boolean;
@@ -42,21 +46,23 @@ interface CommissionRuleItem {
 interface PaymentItem {
   id: string;
   referenceId: string;
-  amountPaisa: number;
-  paymentType: string;
+  amount: string;
+  currency: string;
+  purpose: string;
   gatewayProvider: string;
   manualReference: string | null;
   paymentMethod: string | null;
   status: string;
-  appliedCommissionSnapshot: { ruleName?: string; rateBasisPoints?: number } | null;
+  appliedCommissionSnapshot: { ruleName?: string; value?: string } | null;
   createdAt: string;
 }
 
 interface LedgerItem {
   id: string;
-  grossAmountPaisa: number;
-  commissionAmountPaisa: number;
-  netPartnerAmountPaisa: number;
+  grossAmount: string;
+  commissionAmount: string;
+  netPartnerAmount: string;
+  currency: string;
   status: string;
   appliedRuleSnapshot: { ruleName?: string };
   payment: { referenceId: string; status: string };
@@ -69,14 +75,13 @@ export function AdminFinanceTab({ mode }: { mode: "pricing" | "payments" }) {
   const [ledgers, setLedgers] = useState<LedgerItem[]>([]);
   const [msg, setMsg] = useState("");
 
-  // Package price drafts (in INR rupees)
   const [priceDrafts, setPriceDrafts] = useState<Record<string, string>>({});
 
   // New commission rule form
   const [ruleName, setRuleName] = useState("");
   const [ruleVertical, setRuleVertical] = useState("");
   const [ruleTier, setRuleTier] = useState("");
-  const [ruleRateType, setRuleRateType] = useState<"PERCENTAGE" | "FLAT_INR">("PERCENTAGE");
+  const [ruleRateType, setRuleRateType] = useState<"PERCENTAGE" | "FIXED">("PERCENTAGE");
   const [rulePercent, setRulePercent] = useState("10");
   const [ruleFlatInr, setRuleFlatInr] = useState("0");
 
@@ -128,12 +133,13 @@ export function AdminFinanceTab({ mode }: { mode: "pricing" | "payments" }) {
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, []);
 
-  const savePackagePrice = async (pkg: PackagePlanItem) => {
+  const savePackage = async (pkg: PackagePlanItem, nextActive?: boolean) => {
     setMsg("");
     const raw = priceDrafts[pkg.id];
-    const parsedInr = raw !== undefined && raw.trim() !== "" ? Number(raw) : null;
+    const parsedInr =
+      raw !== undefined ? (raw.trim() === "" ? null : Number(raw)) : pkg.fee !== null ? Number(pkg.fee) : null;
     if (parsedInr !== null && (Number.isNaN(parsedInr) || parsedInr < 0)) {
-      setMsg("Enter a valid non-negative INR price.");
+      setMsg("Enter a valid non-negative INR fee.");
       return;
     }
 
@@ -143,18 +149,24 @@ export function AdminFinanceTab({ mode }: { mode: "pricing" | "payments" }) {
       body: JSON.stringify({
         kind: "package",
         id: pkg.id,
-        priceInrPaisa: parsedInr !== null ? Math.round(parsedInr * 100) : null,
+        fee: parsedInr !== null ? parsedInr.toFixed(2) : null,
+        isActive: nextActive ?? pkg.isActive,
         isPlaceholder: parsedInr === null ? pkg.isPlaceholder : false,
       }),
     });
     const data = await res.json();
-    setMsg(res.ok ? `Saved package ${pkg.name}.` : data.message || "Error saving package.");
+    setMsg(
+      res.ok
+        ? `Saved ${pkg.name} (v${data.item.currentVersion}).`
+        : data.message || "Error saving package."
+    );
     await load();
   };
 
   const createRule = async (e: React.FormEvent) => {
     e.preventDefault();
     setMsg("");
+    const value = ruleRateType === "PERCENTAGE" ? Number(rulePercent) : Number(ruleFlatInr);
     const res = await fetch("/api/admin/pricing", {
       method: "PATCH",
       headers: { "Content-Type": "application/json" },
@@ -163,11 +175,9 @@ export function AdminFinanceTab({ mode }: { mode: "pricing" | "payments" }) {
         name: ruleName,
         vertical: ruleVertical || null,
         packageTier: ruleTier || null,
+        basis: "GROSS",
         rateType: ruleRateType,
-        rateBasisPoints:
-          ruleRateType === "PERCENTAGE" ? Math.round(Number(rulePercent) * 100) : null,
-        flatAmountPaisa:
-          ruleRateType === "FLAT_INR" ? Math.round(Number(ruleFlatInr) * 100) : null,
+        value,
         isPlaceholder: false,
       }),
     });
@@ -184,12 +194,12 @@ export function AdminFinanceTab({ mode }: { mode: "pricing" | "payments" }) {
   const recordPayment = async (e: React.FormEvent) => {
     e.preventDefault();
     setMsg("");
-    const amountPaisa = Math.round(Number(payAmountInr) * 100);
     const res = await fetch("/api/admin/payments", {
       method: "POST",
       headers: { "Content-Type": "application/json" },
       body: JSON.stringify({
-        amountPaisa,
+        amount: payAmountInr,
+        currency: "INR",
         packagePlanId: payPkgId || undefined,
         paymentMethod: payMethod,
         manualReference: payRef,
@@ -243,43 +253,53 @@ export function AdminFinanceTab({ mode }: { mode: "pricing" | "payments" }) {
               Pricing, Packages &amp; Commission Rules
             </h2>
             <p className="text-xs text-[#F6EAD8]/70 mt-1">
-              Edit Founding, Standard, and Premium packages and commission rules without code changes. Zero hardcoded rates; applied snapshots are locked on each transaction.
+              Edit Founding, Standard, and Premium packages (stored as Decimal + currency with version history) and commission rules without code changes.
             </p>
           </div>
 
-          {/* Packages */}
           <div className="grid grid-cols-1 lg:grid-cols-3 gap-5">
             {packages.map((pkg) => {
-              const currentRupees =
-                priceDrafts[pkg.id] ??
-                (pkg.priceInrPaisa !== null ? String(pkg.priceInrPaisa / 100) : "");
+              const currentFee =
+                priceDrafts[pkg.id] ?? (pkg.fee !== null ? String(Number(pkg.fee)) : "");
 
               return (
                 <div
                   key={pkg.id}
                   className="bg-[#320700]/80 border border-[#F6EAD8]/15 p-5 space-y-4"
                 >
-                  <div className="flex items-center justify-between">
+                  <div className="flex flex-wrap items-center justify-between gap-2">
                     <span className="text-xs font-mono uppercase text-[#C59B6D]">
-                      {pkg.tier} • {pkg.billingCycle}
+                      {pkg.tier} • v{pkg.currentVersion}
                     </span>
-                    {pkg.isPlaceholder && (
-                      <span className="px-2 py-0.5 bg-[#4A0A00] border border-amber-400/40 text-amber-200 text-[10px] font-mono">
-                        Placeholder
+                    <div className="flex items-center gap-1.5">
+                      <span
+                        className={`px-2 py-0.5 text-[10px] font-mono border ${
+                          pkg.isActive
+                            ? "bg-emerald-950/70 border-emerald-400/40 text-emerald-200"
+                            : "bg-[#4A0A00] border-[#F6EAD8]/25 text-[#F6EAD8]/70"
+                        }`}
+                      >
+                        {pkg.isActive ? "ACTIVE" : "INACTIVE"}
                       </span>
-                    )}
+                      {pkg.isPlaceholder && (
+                        <span className="px-2 py-0.5 bg-[#4A0A00] border border-amber-400/40 text-amber-200 text-[10px] font-mono">
+                          Placeholder
+                        </span>
+                      )}
+                    </div>
                   </div>
                   <div className="text-lg text-[#F6EAD8] font-medium">{pkg.name}</div>
                   <p className="text-xs text-[#F6EAD8]/70">{pkg.description}</p>
                   <div className="text-xs font-mono text-[#F6EAD8]/85">
-                    Current: {formatInrFromPaisa(pkg.priceInrPaisa)}
+                    Fee: {formatInrDecimal(pkg.fee, pkg.currency)}
                   </div>
                   <div className="flex gap-2">
                     <input
                       type="number"
                       min={0}
-                      placeholder="Price in INR (e.g. 9999)"
-                      value={currentRupees}
+                      step="0.01"
+                      placeholder="Fee in INR (blank = Enquire)"
+                      value={currentFee}
                       onChange={(e) =>
                         setPriceDrafts((prev) => ({ ...prev, [pkg.id]: e.target.value }))
                       }
@@ -287,18 +307,24 @@ export function AdminFinanceTab({ mode }: { mode: "pricing" | "payments" }) {
                     />
                     <button
                       type="button"
-                      onClick={() => savePackagePrice(pkg)}
+                      onClick={() => savePackage(pkg)}
                       className="px-3 py-1.5 bg-[#C59B6D] text-[#320700] text-xs font-mono uppercase font-semibold cursor-pointer"
                     >
                       Save
                     </button>
                   </div>
+                  <button
+                    type="button"
+                    onClick={() => savePackage(pkg, !pkg.isActive)}
+                    className="w-full py-1.5 border border-[#F6EAD8]/25 text-[11px] font-mono uppercase text-[#F6EAD8] hover:border-[#C59B6D] cursor-pointer"
+                  >
+                    {pkg.isActive ? "Set Inactive" : "Activate Package"}
+                  </button>
                 </div>
               );
             })}
           </div>
 
-          {/* Commission Rules */}
           <div className="space-y-4 pt-4 border-t border-[#F6EAD8]/15">
             <h3 className="text-sm font-mono uppercase tracking-wider text-[#C59B6D]">
               Commission Rules
@@ -353,18 +379,16 @@ export function AdminFinanceTab({ mode }: { mode: "pricing" | "payments" }) {
               </div>
               <div>
                 <label className="block text-[10px] font-mono uppercase text-[#F6EAD8]/70 mb-1">
-                  Rate ({ruleRateType === "PERCENTAGE" ? "%" : "INR"})
+                  Value ({ruleRateType === "PERCENTAGE" ? "%" : "INR"})
                 </label>
                 <div className="flex gap-1">
                   <select
                     value={ruleRateType}
-                    onChange={(e) =>
-                      setRuleRateType(e.target.value as "PERCENTAGE" | "FLAT_INR")
-                    }
+                    onChange={(e) => setRuleRateType(e.target.value as "PERCENTAGE" | "FIXED")}
                     className="bg-[#4A0A00] border border-[#F6EAD8]/20 px-1.5 py-1.5 text-[11px] text-[#F6EAD8]"
                   >
                     <option value="PERCENTAGE">%</option>
-                    <option value="FLAT_INR">₹</option>
+                    <option value="FIXED">₹</option>
                   </select>
                   <input
                     type="number"
@@ -396,16 +420,12 @@ export function AdminFinanceTab({ mode }: { mode: "pricing" | "payments" }) {
                 >
                   <div>
                     <span className="text-[#F6EAD8] font-medium">{r.name}</span>
-                    {r.isPlaceholder && (
-                      <span className="ml-2 px-1.5 py-0.5 bg-[#4A0A00] border border-amber-400/40 text-amber-200 text-[10px] font-mono">
-                        Placeholder
-                      </span>
-                    )}
                     <div className="text-[11px] font-mono text-[#F6EAD8]/65 mt-0.5">
-                      Vertical: {r.vertical || "ANY"} • Tier: {r.packageTier || "ANY"} •{" "}
+                      Basis: {r.basis} • Vertical: {r.vertical || "ANY"} • Tier:{" "}
+                      {r.packageTier || "ANY"} •{" "}
                       {r.rateType === "PERCENTAGE"
-                        ? `${((r.rateBasisPoints ?? 0) / 100).toFixed(2)}%`
-                        : formatInrFromPaisa(r.flatAmountPaisa)}
+                        ? `${Number(r.value).toFixed(2)}%`
+                        : formatInrDecimal(r.value, r.currency)}
                     </div>
                   </div>
                   <span className="font-mono text-[10px] text-[#C59B6D]">
@@ -427,7 +447,7 @@ export function AdminFinanceTab({ mode }: { mode: "pricing" | "payments" }) {
                 Payments &amp; Commission Ledger
               </h2>
               <p className="text-xs text-[#F6EAD8]/70 mt-1">
-                Manual payment recording &amp; verification. Browser success redirects never mark a payment Paid; gateway adapter plug-in point is ready for future wiring.
+                Manual payment recording &amp; verification. Browser redirects never mark a payment Paid.
               </p>
             </div>
             <a
@@ -440,7 +460,6 @@ export function AdminFinanceTab({ mode }: { mode: "pricing" | "payments" }) {
             </a>
           </div>
 
-          {/* Record Manual Payment */}
           <form
             onSubmit={recordPayment}
             className="bg-[#320700] border border-[#C59B6D]/40 p-5 grid grid-cols-1 sm:grid-cols-6 gap-3 items-end"
@@ -453,6 +472,7 @@ export function AdminFinanceTab({ mode }: { mode: "pricing" | "payments" }) {
                 type="number"
                 required
                 min={0}
+                step="0.01"
                 value={payAmountInr}
                 onChange={(e) => setPayAmountInr(e.target.value)}
                 className="w-full bg-[#4A0A00] border border-[#F6EAD8]/20 px-2.5 py-1.5 text-xs text-[#F6EAD8]"
@@ -520,7 +540,6 @@ export function AdminFinanceTab({ mode }: { mode: "pricing" | "payments" }) {
             </button>
           </form>
 
-          {/* Payments Queue */}
           <div className="space-y-3">
             {payments.map((p) => {
               const nextStatuses =
@@ -543,7 +562,7 @@ export function AdminFinanceTab({ mode }: { mode: "pricing" | "payments" }) {
                           {getStatusLabel(PAYMENT_STATUSES, p.status)}
                         </span>
                         <span className="font-mono text-[#F6EAD8]">
-                          {formatInrFromPaisa(p.amountPaisa)}
+                          {formatInrDecimal(p.amount, p.currency)}
                         </span>
                       </div>
                       <div className="text-[#F6EAD8]/70 mt-1">
@@ -580,7 +599,6 @@ export function AdminFinanceTab({ mode }: { mode: "pricing" | "payments" }) {
             })}
           </div>
 
-          {/* Commission Ledger */}
           <div className="pt-4 border-t border-[#F6EAD8]/15 space-y-3">
             <h3 className="text-xs font-mono uppercase tracking-wider text-[#C59B6D]">
               Commission Ledger (Immutable Applied Rule Snapshots)
@@ -599,9 +617,9 @@ export function AdminFinanceTab({ mode }: { mode: "pricing" | "payments" }) {
                       {l.appliedRuleSnapshot?.ruleName || "N/A"}
                     </span>
                     <span className="text-[#C59B6D]">
-                      Gross {formatInrFromPaisa(l.grossAmountPaisa)} • Commission{" "}
-                      {formatInrFromPaisa(l.commissionAmountPaisa)} • Net Partner{" "}
-                      {formatInrFromPaisa(l.netPartnerAmountPaisa)}
+                      Gross {formatInrDecimal(l.grossAmount, l.currency)} • Commission{" "}
+                      {formatInrDecimal(l.commissionAmount, l.currency)} • Net Partner{" "}
+                      {formatInrDecimal(l.netPartnerAmount, l.currency)}
                     </span>
                   </div>
                 ))}

@@ -28,6 +28,7 @@ export async function GET(request: Request) {
 
   const rows = await prisma.enquiry.findMany({
     where: {
+      deletedAt: null,
       ...(status ? { status: status as EnquiryStatus } : {}),
       ...(vertical ? { vertical: vertical as VerticalType } : {}),
       ...(q
@@ -45,7 +46,7 @@ export async function GET(request: Request) {
     include: {
       assignedAdmin: { select: { id: true, name: true, email: true } },
       spaceListing: { select: { id: true, slug: true, title: true } },
-      candidateListings: {
+      candidateProperties: {
         include: {
           listing: { select: { id: true, slug: true, title: true, microMarket: true } },
         },
@@ -60,8 +61,9 @@ export async function GET(request: Request) {
       [
         "Reference ID",
         "Status",
+        "Status Changed At",
         "Vertical",
-        "Source",
+        "Source Page",
         "Full Name",
         "Email",
         "Phone",
@@ -76,8 +78,9 @@ export async function GET(request: Request) {
       rows.map((r) => [
         r.referenceId,
         r.status,
+        r.statusChangedAt,
         r.vertical,
-        r.source,
+        r.sourcePage,
         r.fullName,
         r.email,
         r.phone,

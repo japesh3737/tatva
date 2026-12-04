@@ -2,7 +2,7 @@
 
 import React, { useEffect, useState } from "react";
 import { AlertTriangle, RefreshCw } from "lucide-react";
-import { formatInrFromPaisa } from "./admin-types";
+import { formatInrDecimal } from "./admin-types";
 
 interface OverviewData {
   counts: {
@@ -11,7 +11,7 @@ interface OverviewData {
     enquiries: Record<string, number>;
     bookings: Record<string, number>;
     payments: Record<string, number>;
-    verifiedRevenuePaisa: number;
+    verifiedRevenueInr: string;
   };
   placeholdersPendingBusinessSignOff: {
     cities: number;
@@ -204,7 +204,7 @@ export function AdminOverviewTab() {
             Verified Payments
           </span>
           <div className="text-2xl font-mono text-[#F6EAD8]">
-            {formatInrFromPaisa(data.counts.verifiedRevenuePaisa)}
+            {formatInrDecimal(data.counts.verifiedRevenueInr)}
           </div>
           <div className="text-[11px] text-[#F6EAD8]/65">
             Total Txns: {sumMap(data.counts.payments)}

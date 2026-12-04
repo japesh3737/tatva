@@ -1,16 +1,20 @@
-import type { CommissionRule, PackageTier, VerticalType } from "@prisma/client";
+import type {
+  CommissionRule,
+  PackageTier,
+  Prisma,
+  VerticalType,
+} from "@prisma/client";
 import { prisma } from "@/lib/db";
 
 // =============================================================================
 // PAYMENT GATEWAY PLUG-IN POINT
 // =============================================================================
-// Business rule: Never mark a payment as PAID from a browser redirect/success URL.
-// Real gateway confirmation must come from a signature-verified server webhook or
-// explicit admin manual verification (`MANUALLY_VERIFIED` / `PAID` with reference).
+// A payment may ONLY become PAID via an admin or a signature-verified gateway
+// callback, never from client input or browser success redirects.
 
 export interface GatewayOrderRequest {
   referenceId: string;
-  amountPaisa: number;
+  amount: string; // Decimal string e.g. "5000.00"
   currency: string;
   customerEmail: string;
   notes?: string;
@@ -38,7 +42,7 @@ class ManualPaymentGateway implements PaymentGatewayAdapter {
       gatewayOrderId: `MANUAL-${req.referenceId}`,
       checkoutMode: "manual_offline",
       instructions:
-        "Record NEFT/UPI/RTGS/Cheque reference manually in Admin -> Payments after verifying bank settlement. Do not mark paid from a browser success page.",
+        "Record bank UTR/NEFT/UPI/cheque reference manually in Admin -> Payments after verifying bank settlement.",
     };
   }
 
@@ -48,12 +52,11 @@ class ManualPaymentGateway implements PaymentGatewayAdapter {
 }
 
 export function getPaymentGatewayAdapter(): PaymentGatewayAdapter {
-  // Future adapters (Razorpay / Cashfree / Stripe) plug in here once merchant keys are decided.
   return new ManualPaymentGateway();
 }
 
 // =============================================================================
-// CONFIGURABLE COMMISSION CALCULATION (NO HARDCODED RATES)
+// CONFIGURABLE COMMISSION CALCULATION (Decimal Money, Immutable Snapshot)
 // =============================================================================
 
 export interface AppliedCommissionResult {
@@ -61,23 +64,39 @@ export interface AppliedCommissionResult {
   appliedRuleSnapshot: {
     ruleId: string | null;
     ruleName: string;
+    basis: string;
     rateType: string;
-    rateBasisPoints: number | null;
-    flatAmountPaisa: number | null;
-    minCommissionPaisa: number | null;
+    value: string;
+    currency: string;
+    minCommission: string | null;
     vertical: string | null;
     packageTier: string | null;
+    transactionType: string | null;
     isPlaceholder: boolean;
     evaluatedAt: string;
   };
-  commissionAmountPaisa: number;
-  netPartnerAmountPaisa: number;
+  commissionAmount: string; // 2 decimal places
+  netPartnerAmount: string; // 2 decimal places
+}
+
+function toCents(val: Prisma.Decimal | number | string | null | undefined): number {
+  if (val === null || val === undefined) return 0;
+  const num = Number(val);
+  if (!Number.isFinite(num)) return 0;
+  return Math.round(num * 100);
+}
+
+function centsToDecimalString(cents: number): string {
+  return (cents / 100).toFixed(2);
 }
 
 export async function resolveCommissionRule(params: {
   vertical?: VerticalType | null;
+  partnerId?: string | null;
   packageTier?: PackageTier | null;
+  packagePlanId?: string | null;
   cityId?: string | null;
+  transactionType?: string | null;
 }): Promise<CommissionRule | null> {
   const now = new Date();
   const rules = await prisma.commissionRule.findMany({
@@ -89,12 +108,23 @@ export async function resolveCommissionRule(params: {
     orderBy: [{ priority: "asc" }, { createdAt: "asc" }],
   });
 
-  // Pick the highest-priority rule matching vertical, packageTier, and cityId (null = wildcard)
   for (const rule of rules) {
     const verticalMatches = !rule.vertical || rule.vertical === params.vertical;
+    const partnerMatches = !rule.partnerId || rule.partnerId === params.partnerId;
     const tierMatches = !rule.packageTier || rule.packageTier === params.packageTier;
+    const pkgMatches = !rule.packagePlanId || rule.packagePlanId === params.packagePlanId;
     const cityMatches = !rule.cityId || rule.cityId === params.cityId;
-    if (verticalMatches && tierMatches && cityMatches) {
+    const txTypeMatches =
+      !rule.transactionType || rule.transactionType === params.transactionType;
+
+    if (
+      verticalMatches &&
+      partnerMatches &&
+      tierMatches &&
+      pkgMatches &&
+      cityMatches &&
+      txTypeMatches
+    ) {
       return rule;
     }
   }
@@ -102,45 +132,49 @@ export async function resolveCommissionRule(params: {
 }
 
 export function computeCommissionFromRule(
-  grossAmountPaisa: number,
+  grossAmount: Prisma.Decimal | number | string,
   rule: CommissionRule | null
 ): AppliedCommissionResult {
+  const grossCents = Math.max(0, toCents(grossAmount));
+
   if (!rule) {
     return {
       ruleId: null,
       appliedRuleSnapshot: {
         ruleId: null,
         ruleName: "NO_ACTIVE_RULE_CONFIGURED",
+        basis: "GROSS",
         rateType: "NONE",
-        rateBasisPoints: 0,
-        flatAmountPaisa: 0,
-        minCommissionPaisa: null,
+        value: "0.0000",
+        currency: "INR",
+        minCommission: null,
         vertical: null,
         packageTier: null,
+        transactionType: null,
         isPlaceholder: true,
         evaluatedAt: new Date().toISOString(),
       },
-      commissionAmountPaisa: 0,
-      netPartnerAmountPaisa: grossAmountPaisa,
+      commissionAmount: "0.00",
+      netPartnerAmount: centsToDecimalString(grossCents),
     };
   }
 
-  let commissionAmountPaisa = 0;
-  if (rule.rateType === "PERCENTAGE" && typeof rule.rateBasisPoints === "number") {
-    commissionAmountPaisa = Math.round((grossAmountPaisa * rule.rateBasisPoints) / 10_000);
-  } else if (rule.rateType === "FLAT_INR" && typeof rule.flatAmountPaisa === "number") {
-    commissionAmountPaisa = rule.flatAmountPaisa;
+  const ruleValueNum = Number(rule.value);
+  let commissionCents = 0;
+
+  if (rule.rateType === "PERCENTAGE") {
+    commissionCents = Math.round((grossCents * ruleValueNum) / 100);
+  } else if (rule.rateType === "FIXED") {
+    commissionCents = toCents(rule.value);
   }
 
-  if (
-    typeof rule.minCommissionPaisa === "number" &&
-    commissionAmountPaisa < rule.minCommissionPaisa
-  ) {
-    commissionAmountPaisa = rule.minCommissionPaisa;
+  const minCents = rule.minCommission ? toCents(rule.minCommission) : null;
+  if (minCents !== null && commissionCents < minCents) {
+    commissionCents = minCents;
   }
 
-  if (commissionAmountPaisa > grossAmountPaisa) {
-    commissionAmountPaisa = grossAmountPaisa;
+  if (commissionCents > grossCents) {
+    commissionCents = grossCents;
   }
 
   return {
@@ -148,16 +182,18 @@ export function computeCommissionFromRule(
     appliedRuleSnapshot: {
       ruleId: rule.id,
       ruleName: rule.name,
+      basis: rule.basis,
       rateType: rule.rateType,
-      rateBasisPoints: rule.rateBasisPoints,
-      flatAmountPaisa: rule.flatAmountPaisa,
-      minCommissionPaisa: rule.minCommissionPaisa,
+      value: String(rule.value),
+      currency: rule.currency,
+      minCommission: rule.minCommission ? String(rule.minCommission) : null,
       vertical: rule.vertical,
       packageTier: rule.packageTier,
+      transactionType: rule.transactionType,
       isPlaceholder: rule.isPlaceholder,
       evaluatedAt: new Date().toISOString(),
     },
-    commissionAmountPaisa,
-    netPartnerAmountPaisa: Math.max(0, grossAmountPaisa - commissionAmountPaisa),
+    commissionAmount: centsToDecimalString(commissionCents),
+    netPartnerAmount: centsToDecimalString(Math.max(0, grossCents - commissionCents)),
   };
 }

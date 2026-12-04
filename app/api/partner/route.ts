@@ -1,5 +1,5 @@
 import { NextResponse } from "next/server";
-import type { FileCategory, ScanStatus, StorageDriver } from "@prisma/client";
+import type { PrivateDocumentCategory, ScanStatus, StorageDriver } from "@prisma/client";
 import { prisma, isDatabaseConfigured } from "@/lib/db";
 import { getVerticalTag } from "@/lib/spaces";
 import { generateReferenceId, sendOperationalEmail } from "@/lib/notifications";
@@ -15,7 +15,7 @@ import { checkRateLimit, getClientIp, hashIp, verifySpamProtection } from "@/lib
 import { partnerApplicationSchema } from "@/lib/validation";
 
 interface StagedUploadRecord {
-  category: FileCategory;
+  category: PrivateDocumentCategory;
   originalName: string;
   mimeType: string;
   sizeBytes: number;
@@ -118,7 +118,6 @@ export async function POST(request: Request) {
       );
     }
 
-    // Count checks
     if (docFiles.length > MAX_DOCUMENT_FILES) {
       return NextResponse.json(
         { success: false, message: `Maximum ${MAX_DOCUMENT_FILES} compliance documents allowed.` },
@@ -144,10 +143,14 @@ export async function POST(request: Request) {
     const referenceId = generateReferenceId("PTR");
     const stagedFiles: StagedUploadRecord[] = [];
 
-    const processUploadGroup = async (files: File[], category: FileCategory) => {
+    const processUploadGroup = async (
+      files: File[],
+      validationKind: "PARTNER_DOCUMENT" | "PARTNER_PHOTO",
+      category: PrivateDocumentCategory
+    ) => {
       for (const file of files) {
         const buffer = Buffer.from(await file.arrayBuffer());
-        const validation = validateUploadFile(file.name, file.type, buffer, category);
+        const validation = validateUploadFile(file.name, file.type, buffer, validationKind);
         if (!validation.ok) {
           throw new Error(validation.error);
         }
@@ -189,8 +192,8 @@ export async function POST(request: Request) {
     };
 
     try {
-      await processUploadGroup(docFiles, "PARTNER_DOCUMENT");
-      await processUploadGroup(photoFiles, "PARTNER_PHOTO");
+      await processUploadGroup(docFiles, "PARTNER_DOCUMENT", "PARTNER_KYC");
+      await processUploadGroup(photoFiles, "PARTNER_PHOTO", "PARTNER_PHOTO_PRIVATE");
     } catch (uploadErr) {
       return NextResponse.json(
         {
@@ -206,7 +209,7 @@ export async function POST(request: Request) {
       data.packageSlug
         ? prisma.packagePlan.findUnique({
             where: { slug: data.packageSlug },
-            select: { id: true, name: true, priceInrPaisa: true },
+            select: { id: true, name: true, fee: true },
           })
         : null,
       prisma.legalDocument.findUnique({
@@ -217,7 +220,10 @@ export async function POST(request: Request) {
 
     const verticalTags = data.verticals.map((v) => getVerticalTag(v));
     const initialPaymentStatus =
-      packagePlan?.priceInrPaisa && packagePlan.priceInrPaisa > 0 ? "PENDING" : "NOT_REQUIRED";
+      packagePlan?.fee && Number(packagePlan.fee) > 0 ? "PENDING" : "NOT_REQUIRED";
+
+    const now = new Date();
+    const retentionUntil = new Date(now.getTime() + 365 * 24 * 60 * 60 * 1000);
 
     // 1. Save PartnerApplication + PrivateFiles atomically in PostgreSQL FIRST
     const application = await prisma.partnerApplication.create({
@@ -236,12 +242,15 @@ export async function POST(request: Request) {
         websiteUrl: data.websiteUrl || null,
         spaceHighlights: data.spaceHighlights || null,
         status: "SUBMITTED",
+        statusChangedAt: now,
+        submittedAt: now,
         paymentStatus: initialPaymentStatus,
         consentAccepted: true,
-        consentTimestamp: new Date(),
+        consentTimestamp: now,
         privacyPolicyVersion: privacyDoc?.version ?? "v1.0-placeholder",
         sourceIpHash: ipHash,
-        files: {
+        retentionUntil,
+        privateDocuments: {
           create: stagedFiles.map((f) => ({
             category: f.category,
             originalName: f.originalName,
@@ -255,6 +264,7 @@ export async function POST(request: Request) {
             scanDetails: f.scanDetails,
             scannedAt: f.scannedAt,
             uploadedByEmail: data.email,
+            retentionUntil,
           })),
         },
       },

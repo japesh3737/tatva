@@ -1,5 +1,3 @@
-import spacesData from "./spaces-data.json";
-
 export type VerticalSlug =
   | "virtual-addresses"
   | "coworking-spaces"
@@ -13,8 +11,10 @@ export type CitySlug =
   | "delhi-ncr"
   | "bengaluru"
   | "hyderabad"
+  | "chennai"
   | "pune"
-  | "chennai";
+  | "kolkata"
+  | "ahmedabad";
 
 export interface VirtualAddressCapabilities {
   mailingAddressAvailable: boolean;
@@ -26,10 +26,9 @@ export interface VirtualAddressCapabilities {
   gstRegistrationAvailable: boolean;
   gstConfirmedByProvider: boolean;
   gstNotes?: string;
-  mailForwardingIncluded?: boolean;
-  scanAlertsIncluded?: boolean;
-  nocRentAgreementIncluded?: boolean;
-  utilityBillIncluded?: boolean;
+  mailHandlingRules?: string;
+  operatingHours?: string;
+  collectionHours?: string;
 }
 
 export interface SpaceListing {
@@ -72,6 +71,8 @@ export interface VerticalDefinition {
 export interface CityDefinition {
   slug: CitySlug | string;
   name: string;
+  state?: string;
+  country?: string;
   regionLabel: string;
   tagline: string;
   description: string;
@@ -224,70 +225,103 @@ export const VERTICALS: VerticalDefinition[] = [
   },
 ];
 
+// Default city list metadata used when rendering city directory navigation before DB connection
 export const CITIES: CityDefinition[] = [
   {
     slug: "mumbai",
     name: "Mumbai",
+    state: "Maharashtra",
+    country: "India",
     regionLabel: "Maharashtra • Financial Capital",
     tagline: "BKC, Nariman Point, Lower Parel & Worli",
     description:
-      "Curated business addresses, mill-compound coworking lofts, executive boardrooms, and private suites across South and Central Mumbai.",
+      "Commercial addresses, coworking floors, executive boardrooms, and private suites across Mumbai.",
     microMarkets: ["Bandra Kurla Complex (BKC)", "Lower Parel", "Worli", "Nariman Point"],
     heroImage: "/project-photos/turnkey/WhatsApp Image 2026-09-24 at 8.26.16 PM.jpeg",
   },
   {
     slug: "delhi-ncr",
     name: "Delhi NCR",
-    regionLabel: "New Delhi & Gurugram",
-    tagline: "Connaught Place, Aerocity, Cyber City & Golf Course Road",
+    state: "Delhi / Haryana / Uttar Pradesh",
+    country: "India",
+    regionLabel: "Delhi, Gurugram & Noida",
+    tagline: "Delhi, Gurugram & Noida Commercial Corridors",
     description:
-      "Heritage New Delhi business addresses, IGI airport-adjacent summit rooms, and Grade-A Gurugram managed corporate wings.",
-    microMarkets: ["Connaught Place", "Aerocity", "DLF Cyber City", "Golf Course Road"],
+      "Business addresses, meeting rooms, and enterprise wings spanning New Delhi, Gurugram, and Noida.",
+    microMarkets: ["Delhi", "Gurugram", "Noida"],
     heroImage: "/gallery/Vastu/Screenshot_20261006_163650_Instagram.jpg",
   },
   {
     slug: "bengaluru",
     name: "Bengaluru",
+    state: "Karnataka",
+    country: "India",
     regionLabel: "Karnataka • Tech & Design Hub",
-    tagline: "Indiranagar, Koramangala & Lavelle Road / CBD",
+    tagline: "Indiranagar, Koramangala & CBD",
     description:
-      "Biophilic courtyard coworking spaces, founder-friendly virtual HQs, CBD glass boardrooms, and private studio floors.",
+      "Workspace addresses, coworking floors, boardrooms, and private offices across Bengaluru.",
     microMarkets: ["Indiranagar", "Koramangala", "Lavelle Road / CBD"],
     heroImage: "/gallery/lumen%20project/Screenshot_20261006_163539_Instagram.jpg",
   },
   {
     slug: "hyderabad",
     name: "Hyderabad",
+    state: "Telangana",
+    country: "India",
     regionLabel: "Telangana • Enterprise Corridor",
     tagline: "HITEC City & Banjara Hills",
-    description:
-      "IT-corridor virtual registration desks and tranquil Banjara Hills terrace suites built for high-growth teams.",
+    description: "Commercial corridors in HITEC City and Banjara Hills.",
     microMarkets: ["HITEC City", "Banjara Hills"],
     heroImage: "/gallery/CYAN/Screenshot_20261006_163552_Instagram.jpg",
   },
   {
+    slug: "chennai",
+    name: "Chennai",
+    state: "Tamil Nadu",
+    country: "India",
+    regionLabel: "Tamil Nadu • Southern Commercial Hub",
+    tagline: "Guindy, OMR & CBD",
+    description: "Executive workspaces and business addresses across Chennai.",
+    microMarkets: ["Guindy", "OMR", "Nungambakkam"],
+    heroImage: "/gallery/Chaitya%20777/Screenshot_20261006_163750_Instagram.jpg",
+  },
+  {
     slug: "pune",
     name: "Pune",
+    state: "Maharashtra",
+    country: "India",
     regionLabel: "Maharashtra • Engineering & Boutique Hub",
     tagline: "Koregaon Park & Baner",
-    description:
-      "Quiet tree-lined coworking villas in Koregaon Park and plug-and-play managed team floors in Baner.",
+    description: "Quiet coworking spaces, meeting rooms, and managed suites across Pune.",
     microMarkets: ["Koregaon Park", "Baner"],
     heroImage: "/gallery/Vistaar/Screenshot_20261006_163728_Instagram.jpg",
   },
   {
-    slug: "chennai",
-    name: "Chennai",
-    regionLabel: "Tamil Nadu • Southern Commercial Hub",
-    tagline: "Guindy & Arterial CBD",
-    description:
-      "Executive meeting suites and client review rooms in Guindy with seamless airport and OMR access.",
-    microMarkets: ["Guindy"],
-    heroImage: "/gallery/Chaitya%20777/Screenshot_20261006_163750_Instagram.jpg",
+    slug: "kolkata",
+    name: "Kolkata",
+    state: "West Bengal",
+    country: "India",
+    regionLabel: "West Bengal • Eastern Commercial Hub",
+    tagline: "Park Street & Salt Lake Sector V",
+    description: "Business addresses and commercial workspaces in Kolkata.",
+    microMarkets: ["Park Street", "Salt Lake Sector V"],
+    heroImage: "/gallery/BCR/Screenshot_20261006_163811_Instagram.jpg",
+  },
+  {
+    slug: "ahmedabad",
+    name: "Ahmedabad",
+    state: "Gujarat",
+    country: "India",
+    regionLabel: "Gujarat • Western Enterprise Hub",
+    tagline: "SG Highway & Prahlad Nagar",
+    description: "Commercial addresses and managed offices in Ahmedabad.",
+    microMarkets: ["SG Highway", "Prahlad Nagar"],
+    heroImage: "/gallery/Aakaar/Screenshot_20261006_163719_Instagram.jpg",
   },
 ];
 
-export const ALL_SPACES: SpaceListing[] = spacesData as unknown as SpaceListing[];
+// No static sample listings — live listings come strictly from PostgreSQL via lib/marketplace-queries.ts
+export const ALL_SPACES: SpaceListing[] = [];
 
 export function getVerticalBySlug(slug: string): VerticalDefinition | undefined {
   return VERTICALS.find((v) => v.slug === slug);
@@ -295,22 +329,6 @@ export function getVerticalBySlug(slug: string): VerticalDefinition | undefined 
 
 export function getCityBySlug(slug: string): CityDefinition | undefined {
   return CITIES.find((c) => c.slug === slug);
-}
-
-export function getSpaceBySlug(slug: string): SpaceListing | undefined {
-  return ALL_SPACES.find((s) => s.slug === slug);
-}
-
-export function getSpacesByVertical(vertical: VerticalSlug): SpaceListing[] {
-  return ALL_SPACES.filter((s) => s.vertical === vertical);
-}
-
-export function getSpacesByCity(city: CitySlug): SpaceListing[] {
-  return ALL_SPACES.filter((s) => s.city === city);
-}
-
-export function getFeaturedSpaces(): SpaceListing[] {
-  return ALL_SPACES.filter((s) => s.featured);
 }
 
 export function getVerticalTag(vertical: EnquiryVertical): string {

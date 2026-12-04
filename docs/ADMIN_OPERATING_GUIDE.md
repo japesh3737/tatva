@@ -5,7 +5,7 @@ The Tatva Admin Operations Portal (`/admin`) manages partner onboarding, workspa
 
 - **Admin Login URL**: `/admin/login`
 - **Admin Console URL**: `/admin` (indexed as `noindex, nofollow` and protected by `HttpOnly` signed session cookies + PostgreSQL `AdminSession` validation)
-- **Initial Bootstrap Account**: Created by `npx prisma db seed` using `SEED_ADMIN_EMAIL`, `SEED_ADMIN_PASSWORD`, and `SEED_ADMIN_NAME` from `.env`. **Change the bootstrap password immediately after first sign-in** and create individual staff accounts in **Users & Audit**.
+- **Initial Bootstrap Account**: Created by `npx prisma db seed` using `ADMIN_SEED_EMAIL`, `ADMIN_SEED_PASSWORD`, and `ADMIN_SEED_NAME` from `.env` (must be set explicitly; minimum 10-character password, no default in code). **Change the bootstrap password immediately after first sign-in** and create individual staff accounts in **Users & Audit**.
 
 ---
 
@@ -44,8 +44,8 @@ Every login, logout, status change, private file view, payment update, pricing e
   - Exportable via **Export Bookings CSV**.
 
 ### D. Pricing, Packages & Commission Rules (`Pricing & Packages` tab)
-- **Founding, Standard, and Premium Packages**: Edit INR pricing, billing cycles, listing limits, featured slots, and placeholder status directly in Admin without code deployments.
-- **Commission Rules**: Configure percentage (`%`) or flat (`₹`) rules by vertical, package tier, or city, with priority ordering.
+- **Founding, Standard, and Premium Packages**: Seeded as `INACTIVE` placeholders (`fee = null`, `"Enquire for pricing"`). Edit INR pricing (`Decimal`), currency, tax treatment, registration-fee flag, visibility, display order, eligibility wording, benefits, and active flag directly in Admin without code deployments. Every package update creates an immutable `PartnerPackageVersion` history row.
+- **Commission Rules**: Configure percentage (`PERCENTAGE`) or flat (`FIXED`) rules by vertical, partner, package tier/plan, or city, with basis, effective dates, and priority ordering.
 
 ### E. Payments & Commission Ledger (`Payments & Ledger` tab)
 `Not Required` / `Pending` / `Initiated` / `Paid` / `Failed` / `Refunded` / `Manually Verified`

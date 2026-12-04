@@ -22,7 +22,15 @@ export function statusBadgeClass(tone: "neutral" | "info" | "warning" | "success
   }
 }
 
-export function formatInrFromPaisa(paisa: number | null | undefined): string {
-  if (paisa === null || paisa === undefined) return "Not set (Placeholder)";
-  return `₹${(paisa / 100).toLocaleString("en-IN", { minimumFractionDigits: 2 })}`;
+export function formatInrDecimal(
+  amount: string | number | null | undefined,
+  currency = "INR"
+): string {
+  if (amount === null || amount === undefined || amount === "") {
+    return "Enquire for pricing";
+  }
+  const num = Number(amount);
+  if (!Number.isFinite(num)) return "Enquire for pricing";
+  const prefix = currency === "INR" ? "₹" : `${currency} `;
+  return `${prefix}${num.toLocaleString("en-IN", { minimumFractionDigits: 2 })}`;
 }

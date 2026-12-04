@@ -92,9 +92,15 @@ enum BillingCycle {
   CUSTOM
 }
 
+enum CommissionBasis {
+  GROSS
+  NET
+  OTHER
+}
+
 enum CommissionRateType {
   PERCENTAGE
-  FLAT_INR
+  FIXED
 }
 
 enum LedgerStatus {
@@ -117,11 +123,18 @@ enum ScanStatus {
   SKIPPED_NO_SCANNER
 }
 
-enum FileCategory {
-  PARTNER_DOCUMENT
-  PARTNER_PHOTO
-  COMPLIANCE_PACK
-  PROPERTY_MEDIA
+enum PrivateDocumentCategory {
+  PARTNER_KYC
+  OWNERSHIP_OR_LEASE
+  COMPLIANCE_NOC
+  PARTNER_PHOTO_PRIVATE
+  OTHER
+}
+
+enum PublicMediaKind {
+  LISTING_PHOTO
+  FLOOR_PLAN
+  HERO_IMAGE
 }
 
 enum PromotionType {
@@ -137,7 +150,7 @@ enum PlacementSlot {
 }
 
 // =============================================================================
-// ADMIN RBAC & AUDIT LOG
+// ADMIN RBAC & APPEND-ONLY AUDIT LOG
 // =============================================================================
 
 model AdminUser {
@@ -169,6 +182,7 @@ model AdminSession {
   ipHash    String?
   userAgent String?
   createdAt DateTime @default(now())
+  updatedAt DateTime @updatedAt
 
   user AdminUser @relation(fields: [userId], references: [id], onDelete: Cascade)
 
@@ -176,6 +190,7 @@ model AdminSession {
   @@index([expiresAt])
 }
 
+// Append-only audit log of who changed what, on which record, old/new values, when
 model AuditLog {
   id          String   @id @default(cuid())
   actorUserId String?
@@ -198,20 +213,22 @@ model AuditLog {
 }
 
 // =============================================================================
-// GEOGRAPHY (Cities & Localities)
+// 1. CITY AND LOCALITY
 // =============================================================================
 
 model City {
   id            String   @id @default(cuid())
   slug          String   @unique
   name          String
+  state         String
+  country       String   @default("India")
   regionLabel   String
   tagline       String
   description   String
   heroImage     String
   isActive      Boolean  @default(true)
   isLaunchCity  Boolean  @default(false)
-  isPlaceholder Boolean  @default(true)
+  isPlaceholder Boolean  @default(false)
   sortOrder     Int      @default(0)
   createdAt     DateTime @default(now())
   updatedAt     DateTime @updatedAt
@@ -223,6 +240,8 @@ model City {
   enquiries       Enquiry[]
   commissionRules CommissionRule[]
   promotions      Promotion[]
+
+  @@index([isActive, sortOrder])
 }
 
 model Locality {
@@ -245,68 +264,73 @@ model Locality {
 }
 
 // =============================================================================
-// CONFIGURABLE MONEY SETTINGS (Packages, Commission Rules & Ledger)
+// 4. PARTNER PACKAGE & VERSION HISTORY (Decimal + Currency, Nullable Fee)
 // =============================================================================
 
 model PackagePlan {
-  id            String       @id @default(cuid())
-  slug          String       @unique
-  name          String
-  tier          PackageTier
-  billingCycle  BillingCycle @default(MONTHLY)
-  priceInrPaisa Int?
-  currency      String       @default("INR")
-  listingLimit  Int          @default(1)
-  featuredSlots Int          @default(0)
-  benefits      Json         @default("[]")
-  description   String       @default("")
-  isActive      Boolean      @default(true)
-  isPlaceholder Boolean      @default(true)
-  effectiveFrom DateTime     @default(now())
-  effectiveTo   DateTime?
-  createdAt     DateTime     @default(now())
-  updatedAt     DateTime     @updatedAt
+  id                 String       @id @default(cuid())
+  slug               String       @unique
+  name               String
+  tier               PackageTier
+  billingCycle       BillingCycle @default(MONTHLY)
+  fee                Decimal?     @db.Decimal(12, 2) // null = "Enquire for pricing"
+  currency           String       @default("INR")
+  taxTreatment       String?      // e.g., "EXCLUSIVE_OF_GST_18", "INCLUSIVE"
+  registrationFee    Boolean      @default(false)
+  visibility         String       @default("PUBLIC") // PUBLIC | INTERNAL_ONLY | INVITE_ONLY
+  displayOrder       Int          @default(0)
+  listingLimit       Int          @default(1)
+  featuredSlots      Int          @default(0)
+  benefits           Json         @default("[]")
+  description        String       @default("")
+  eligibilityWording String?
+  isActive           Boolean      @default(false)
+  isPlaceholder      Boolean      @default(true)
+  effectiveFrom      DateTime     @default(now())
+  effectiveTo        DateTime?
+  currentVersion     Int          @default(1)
+  createdAt          DateTime     @default(now())
+  updatedAt          DateTime     @updatedAt
 
+  versions        PartnerPackageVersion[]
   applications    PartnerApplication[]
   payments        Payment[]
   bookingRequests BookingRequest[]
   promotions      Promotion[]
+  commissionRules CommissionRule[]
+
+  @@index([isActive, displayOrder])
 }
 
-model CommissionRule {
-  id                 String             @id @default(cuid())
-  name               String
-  vertical           VerticalType?
-  packageTier        PackageTier?
-  cityId             String?
-  rateType           CommissionRateType @default(PERCENTAGE)
-  rateBasisPoints    Int?               // 1500 = 15.00%
-  flatAmountPaisa    Int?
-  minCommissionPaisa Int?
-  priority           Int                @default(100)
-  isActive           Boolean            @default(true)
-  isPlaceholder      Boolean            @default(true)
-  effectiveFrom      DateTime           @default(now())
-  effectiveTo        DateTime?
-  notes              String?
-  createdAt          DateTime           @default(now())
-  updatedAt          DateTime           @updatedAt
+model PartnerPackageVersion {
+  id            String   @id @default(cuid())
+  packagePlanId String
+  versionNumber Int
+  name          String
+  fee           Decimal? @db.Decimal(12, 2)
+  currency      String   @default("INR")
+  taxTreatment  String?
+  benefits      Json     @default("[]")
+  snapshot      Json
+  changedBy     String?
+  createdAt     DateTime @default(now())
+  updatedAt     DateTime @updatedAt
 
-  city     City?              @relation(fields: [cityId], references: [id], onDelete: SetNull)
-  payments Payment[]
-  ledgers  CommissionLedger[]
+  packagePlan PackagePlan @relation(fields: [packagePlanId], references: [id], onDelete: Cascade)
 
-  @@index([vertical, packageTier, isActive])
+  @@unique([packagePlanId, versionNumber])
+  @@index([packagePlanId])
 }
 
 // =============================================================================
-// PARTNERS & APPLICATIONS
+// 2 & 3. PARTNER & PARTNER APPLICATION
 // =============================================================================
 
 model Partner {
-  id                 String   @id @default(cuid())
-  code               String   @unique
+  id                 String    @id @default(cuid())
+  code               String    @unique
   organizationName   String
+  legalEntityName    String?
   primaryContactName String
   email              String
   phone              String
@@ -314,17 +338,25 @@ model Partner {
   cityId             String?
   addressLine        String?
   websiteUrl         String?
-  status             String   @default("ACTIVE")
+  verificationStatus String    @default("PENDING") // PENDING | VERIFIED | REJECTED
+  status             String    @default("ACTIVE")  // ACTIVE | SUSPENDED | INACTIVE
   notes              String?
-  createdAt          DateTime @default(now())
-  updatedAt          DateTime @updatedAt
+  deletedAt          DateTime?
+  retentionUntil     DateTime?
+  createdAt          DateTime  @default(now())
+  updatedAt          DateTime  @updatedAt
 
-  city         City?                @relation(fields: [cityId], references: [id], onDelete: SetNull)
-  applications PartnerApplication[]
-  properties   Property[]
-  listings     WorkspaceListing[]
-  payments     Payment[]
-  files        PrivateFile[]
+  city             City?                @relation(fields: [cityId], references: [id], onDelete: SetNull)
+  applications     PartnerApplication[]
+  properties       Property[]
+  listings         WorkspaceListing[]
+  bookingRequests  BookingRequest[]
+  payments         Payment[]
+  commissionRules  CommissionRule[]
+  privateDocuments PrivateFile[]
+
+  @@index([cityId])
+  @@index([status, verificationStatus])
 }
 
 model PartnerApplication {
@@ -344,6 +376,7 @@ model PartnerApplication {
   websiteUrl           String?
   spaceHighlights      String?
   status               PartnerApplicationStatus @default(SUBMITTED)
+  statusChangedAt      DateTime                 @default(now())
   paymentStatus        PaymentStatus            @default(NOT_REQUIRED)
   assignedAdminId      String?
   reviewNotes          String?
@@ -351,55 +384,74 @@ model PartnerApplication {
   consentAccepted      Boolean                  @default(false)
   consentTimestamp     DateTime?
   privacyPolicyVersion String?
+  submittedAt          DateTime                 @default(now())
   emailDelivered       Boolean                  @default(false)
   emailError           String?
   emailAttemptedAt     DateTime?
   sourceIpHash         String?
+  deletedAt            DateTime?
+  retentionUntil       DateTime?
   createdAt            DateTime                 @default(now())
   updatedAt            DateTime                 @updatedAt
 
-  partner       Partner?      @relation(fields: [partnerId], references: [id], onDelete: SetNull)
-  packagePlan   PackagePlan?  @relation(fields: [packagePlanId], references: [id], onDelete: SetNull)
-  assignedAdmin AdminUser?    @relation("AssignedPartnerApplications", fields: [assignedAdminId], references: [id], onDelete: SetNull)
-  files         PrivateFile[]
-  payments      Payment[]
+  partner          Partner?      @relation(fields: [partnerId], references: [id], onDelete: SetNull)
+  packagePlan      PackagePlan?  @relation(fields: [packagePlanId], references: [id], onDelete: SetNull)
+  assignedAdmin    AdminUser?    @relation("AssignedPartnerApplications", fields: [assignedAdminId], references: [id], onDelete: SetNull)
+  privateDocuments PrivateFile[]
+  payments         Payment[]
 
   @@index([status, createdAt])
+  @@index([partnerId])
+  @@index([packagePlanId])
+  @@index([assignedAdminId])
   @@index([email])
 }
 
 // =============================================================================
-// PROPERTIES, LISTINGS, SPACE UNITS, VIRTUAL ADDRESSES & MEETING ROOMS
+// 5, 6, 7, 8, 9. PROPERTY, LISTING, SPACE UNITS, VIRTUAL ADDRESS, MEETING ROOMS, MEDIA
 // =============================================================================
 
 model Property {
-  id             String   @id @default(cuid())
-  partnerId      String?
-  cityId         String
-  localityId     String?
-  name           String
-  slug           String   @unique
-  addressLine    String
-  pincode        String?
-  latitude       Float?
-  longitude      Float?
-  mapEnabled     Boolean  @default(false)
-  summary        String
-  highlights     Json     @default("[]")
-  amenities      Json     @default("[]")
-  isPlaceholder  Boolean  @default(false)
-  createdAt      DateTime @default(now())
-  updatedAt      DateTime @updatedAt
+  id              String        @id @default(cuid())
+  partnerId       String?
+  cityId          String
+  localityId      String?
+  name            String
+  slug            String        @unique
+  addressLine     String
+  pincode         String?
+  latitude        Float?
+  longitude       Float?
+  mapUrl          String?
+  mapEnabled      Boolean       @default(false)
+  workspaceType   VerticalType?
+  description     String
+  highlights      Json          @default("[]")
+  amenities       Json          @default("[]")
+  status          ListingStatus @default(DRAFT)
+  statusChangedAt DateTime      @default(now())
+  lastUpdatedAt   DateTime      @default(now())
+  featured        Boolean       @default(false)
+  deletedAt       DateTime?
+  createdAt       DateTime      @default(now())
+  updatedAt       DateTime      @updatedAt
 
-  partner      Partner?           @relation(fields: [partnerId], references: [id], onDelete: SetNull)
-  city         City               @relation(fields: [cityId], references: [id], onDelete: Restrict)
-  locality     Locality?          @relation(fields: [localityId], references: [id], onDelete: SetNull)
-  listings     WorkspaceListing[]
-  spaceUnits   SpaceUnit[]
-  meetingRooms MeetingRoom[]
-  files        PrivateFile[]
+  partner               Partner?                  @relation(fields: [partnerId], references: [id], onDelete: SetNull)
+  city                  City                      @relation(fields: [cityId], references: [id], onDelete: Restrict)
+  locality              Locality?                 @relation(fields: [localityId], references: [id], onDelete: SetNull)
+  listings              WorkspaceListing[]
+  spaceUnits            SpaceUnit[]
+  virtualAddressService VirtualAddressService?
+  meetingRooms          MeetingRoom[]
+  publicMedia           PublicMedia[]
+  privateDocuments      PrivateFile[]
+  candidateEnquiries    EnquiryCandidateListing[]
+  promotions            Promotion[]
 
+  @@index([partnerId])
   @@index([cityId])
+  @@index([localityId])
+  @@index([status, createdAt])
 }
 
 model WorkspaceListing {
@@ -407,18 +459,17 @@ model WorkspaceListing {
   slug               String        @unique
   title              String
   partnerId          String?
-  propertyId         String?
+  propertyId         String
   cityId             String
   localityId         String?
   vertical           VerticalType
   microMarket        String
   addressLine        String
   summary            String
-  pricingLabel       String        @default("Custom quote on enquiry")
-  basePricePaisa     Int?
+  pricingLabel       String        @default("Enquire for pricing")
+  baseRate           Decimal?      @db.Decimal(12, 2) // null = "Enquire for pricing"
+  currency           String        @default("INR")
   priceUnit          String        @default("CUSTOM_QUOTE")
-  isPricePlaceholder Boolean       @default(true)
-  isPlaceholder      Boolean       @default(false)
   capacityLabel      String
   availabilityLabel  String
   featured           Boolean       @default(false)
@@ -426,118 +477,209 @@ model WorkspaceListing {
   highlights         Json          @default("[]")
   amenities          Json          @default("[]")
   specs              Json          @default("{}")
-  publicImages       Json          @default("[]")
   status             ListingStatus @default(DRAFT)
+  statusChangedAt    DateTime      @default(now())
+  lastUpdatedAt      DateTime      @default(now())
   approvedAt         DateTime?
   approvedById       String?
   publishedAt        DateTime?
   expiresAt          DateTime?
   moderationNotes    String?
+  deletedAt          DateTime?
   createdAt          DateTime      @default(now())
   updatedAt          DateTime      @updatedAt
 
   partner               Partner?                  @relation(fields: [partnerId], references: [id], onDelete: SetNull)
-  property              Property?                 @relation(fields: [propertyId], references: [id], onDelete: SetNull)
+  property              Property                  @relation(fields: [propertyId], references: [id], onDelete: Cascade)
   city                  City                      @relation(fields: [cityId], references: [id], onDelete: Restrict)
   locality              Locality?                 @relation(fields: [localityId], references: [id], onDelete: SetNull)
   approvedBy            AdminUser?                @relation("ApprovedListings", fields: [approvedById], references: [id], onDelete: SetNull)
   spaceUnits            SpaceUnit[]
   virtualAddressService VirtualAddressService?
   meetingRooms          MeetingRoom[]
+  publicMedia           PublicMedia[]
+  privateDocuments      PrivateFile[]
   enquiries             Enquiry[]
   candidateEnquiries    EnquiryCandidateListing[]
   bookingRequests       BookingRequest[]
   promotions            Promotion[]
-  privateFiles          PrivateFile[]
 
+  @@index([partnerId])
+  @@index([propertyId])
+  @@index([cityId])
+  @@index([localityId])
   @@index([status, vertical, cityId])
+  @@index([status, createdAt])
   @@index([featured, status])
 }
 
 model SpaceUnit {
-  id          String   @id @default(cuid())
-  listingId   String
-  propertyId  String?
-  name        String
-  unitType    String   // e.g., FLEX_DESK, DEDICATED_DESK, PRIVATE_SUITE, TEAM_POD
-  seatCount   Int?
-  areaSqFt    Int?
-  pricePaisa  Int?
-  priceUnit   String   @default("PER_MONTH")
-  isAvailable Boolean  @default(true)
-  specs       Json     @default("{}")
-  createdAt   DateTime @default(now())
-  updatedAt   DateTime @updatedAt
+  id                   String   @id @default(cuid())
+  listingId            String?
+  propertyId           String
+  name                 String
+  unitType             String   // FLEX_DESK, DEDICATED_DESK, PRIVATE_SUITE, TEAM_POD
+  capacity             Int?
+  count                Int      @default(1)
+  seatingConfiguration String?
+  availabilityNote     String?
+  hourlyRate           Decimal? @db.Decimal(12, 2)
+  dailyRate            Decimal? @db.Decimal(12, 2)
+  weeklyRate           Decimal? @db.Decimal(12, 2)
+  monthlyRate          Decimal? @db.Decimal(12, 2)
+  currency             String   @default("INR")
+  isAvailable          Boolean  @default(true)
+  specs                Json     @default("{}")
+  createdAt            DateTime @default(now())
+  updatedAt            DateTime @updatedAt
 
-  listing         WorkspaceListing @relation(fields: [listingId], references: [id], onDelete: Cascade)
-  property        Property?        @relation(fields: [propertyId], references: [id], onDelete: SetNull)
+  listing         WorkspaceListing? @relation(fields: [listingId], references: [id], onDelete: SetNull)
+  property        Property          @relation(fields: [propertyId], references: [id], onDelete: Cascade)
   bookingRequests BookingRequest[]
 
   @@index([listingId])
+  @@index([propertyId])
 }
 
-// Virtual Address Service — Explicitly splits Mailing, Registered Office, and GST use
+// Separate MAILING, REGISTERED_OFFICE, and GST_USE capabilities — NONE default to true
 model VirtualAddressService {
-  id                                String    @id @default(cuid())
-  listingId                         String    @unique
-  mailingAddressAvailable           Boolean   @default(false)
-  mailingAddressConfirmedByProvider Boolean   @default(false)
-  mailingPricePaisa                 Int?
-  mailingNotes                      String?
-  registeredOfficeAvailable         Boolean   @default(false)
-  registeredOfficeConfirmedByProvider Boolean @default(false)
-  registeredOfficePricePaisa        Int?
-  registeredOfficeNotes             String?
-  gstRegistrationAvailable          Boolean   @default(false)
-  gstConfirmedByProvider            Boolean   @default(false)
-  gstPricePaisa                     Int?
-  gstNotes                          String?
-  mailForwardingIncluded            Boolean   @default(false)
-  scanAlertsIncluded                Boolean   @default(false)
-  nocRentAgreementIncluded          Boolean   @default(false)
-  utilityBillIncluded               Boolean   @default(false)
-  providerConfirmedBy               String?
-  providerConfirmedAt               DateTime?
-  isPlaceholder                     Boolean   @default(true)
-  createdAt                         DateTime  @default(now())
-  updatedAt                         DateTime  @updatedAt
+  id                   String    @id @default(cuid())
+  propertyId           String    @unique
+  listingId            String?   @unique
+  mailHandlingRules    String?
+  forwardingFee        Decimal?  @db.Decimal(12, 2)
+  collectionFee        Decimal?  @db.Decimal(12, 2)
+  currency             String    @default("INR")
+  forwardingFrequency  String?
+  exclusions           String?
+  operatingHours       String?
+  collectionHours      String?
 
-  listing WorkspaceListing @relation(fields: [listingId], references: [id], onDelete: Cascade)
+  // Capability 1: MAILING
+  mailingAvailable     Boolean   @default(false)
+  mailingConfirmed     Boolean   @default(false)
+  mailingConfirmedBy   String?
+  mailingConfirmedAt   DateTime?
+  mailingFee           Decimal?  @db.Decimal(12, 2)
+  mailingNotes         String?
+
+  // Capability 2: REGISTERED_OFFICE
+  registeredOfficeAvailable   Boolean   @default(false)
+  registeredOfficeConfirmed   Boolean   @default(false)
+  registeredOfficeConfirmedBy String?
+  registeredOfficeConfirmedAt DateTime?
+  registeredOfficeFee         Decimal?  @db.Decimal(12, 2)
+  registeredOfficeNotes       String?
+
+  // Capability 3: GST_USE
+  gstUseAvailable      Boolean   @default(false)
+  gstUseConfirmed      Boolean   @default(false)
+  gstUseConfirmedBy    String?
+  gstUseConfirmedAt    DateTime?
+  gstUseFee            Decimal?  @db.Decimal(12, 2)
+  gstUseNotes          String?
+
+  createdAt            DateTime  @default(now())
+  updatedAt            DateTime  @updatedAt
+
+  property Property          @relation(fields: [propertyId], references: [id], onDelete: Cascade)
+  listing  WorkspaceListing? @relation(fields: [listingId], references: [id], onDelete: SetNull)
+
+  @@index([propertyId])
+  @@index([listingId])
 }
 
 model MeetingRoom {
-  id                String   @id @default(cuid())
-  listingId         String
-  propertyId        String?
-  name              String
-  roomType          String   // e.g., BOARDROOM, CONFERENCE_SUITE, STRATEGY_ROOM
-  seatCapacity      Int
-  hourlyPricePaisa  Int?
-  halfDayPricePaisa Int?
-  fullDayPricePaisa Int?
-  avEquipment       Json     @default("[]")
-  cateringOptions   String?
-  acousticRating    String?
-  isAvailable       Boolean  @default(true)
-  createdAt         DateTime @default(now())
-  updatedAt         DateTime @updatedAt
+  id                  String   @id @default(cuid())
+  propertyId          String
+  listingId           String?
+  name                String
+  roomType            String   // BOARDROOM, CONFERENCE, INTERVIEW, TRAINING
+  minCapacity         Int      @default(1)
+  maxCapacity         Int
+  facilities          Json     @default("[]")
+  hourlyRate          Decimal? @db.Decimal(12, 2)
+  dailyRate           Decimal? @db.Decimal(12, 2)
+  currency            String   @default("INR")
+  bookingRequirements String?
+  isAvailable         Boolean  @default(true)
+  createdAt           DateTime @default(now())
+  updatedAt           DateTime @updatedAt
 
-  listing         WorkspaceListing @relation(fields: [listingId], references: [id], onDelete: Cascade)
-  property        Property?        @relation(fields: [propertyId], references: [id], onDelete: SetNull)
+  property        Property          @relation(fields: [propertyId], references: [id], onDelete: Cascade)
+  listing         WorkspaceListing? @relation(fields: [listingId], references: [id], onDelete: SetNull)
   bookingRequests BookingRequest[]
 
+  @@index([propertyId])
   @@index([listingId])
 }
 
+// Public listing photos (separate table/type from private verification documents)
+model PublicMedia {
+  id         String          @id @default(cuid())
+  propertyId String?
+  listingId  String?
+  kind       PublicMediaKind @default(LISTING_PHOTO)
+  storageKey String
+  mimeType   String          @default("image/jpeg")
+  sizeBytes  Int             @default(0)
+  altText    String?
+  sortOrder  Int             @default(0)
+  createdAt  DateTime        @default(now())
+  updatedAt  DateTime        @updatedAt
+
+  property Property?         @relation(fields: [propertyId], references: [id], onDelete: Cascade)
+  listing  WorkspaceListing? @relation(fields: [listingId], references: [id], onDelete: Cascade)
+
+  @@index([propertyId])
+  @@index([listingId])
+}
+
+// Private partner/verification documents & private intake photos — NEVER a public URL
+model PrivateFile {
+  id                   String                  @id @default(cuid())
+  partnerApplicationId String?
+  partnerId            String?
+  propertyId           String?
+  listingId            String?
+  category             PrivateDocumentCategory
+  originalName         String
+  mimeType             String
+  sizeBytes            Int
+  storageDriver        StorageDriver
+  storageKey           String                  @unique
+  sha256               String
+  scanStatus           ScanStatus              @default(PENDING)
+  scanEngine           String?
+  scanDetails          String?
+  scannedAt            DateTime?
+  uploadedByEmail      String?
+  deletedAt            DateTime?
+  retentionUntil       DateTime?
+  createdAt            DateTime                @default(now())
+  updatedAt            DateTime                @updatedAt
+
+  partnerApplication PartnerApplication? @relation(fields: [partnerApplicationId], references: [id], onDelete: Cascade)
+  partner            Partner?            @relation(fields: [partnerId], references: [id], onDelete: SetNull)
+  property           Property?           @relation(fields: [propertyId], references: [id], onDelete: SetNull)
+  listing            WorkspaceListing?   @relation(fields: [listingId], references: [id], onDelete: SetNull)
+
+  @@index([partnerApplicationId])
+  @@index([partnerId])
+  @@index([propertyId])
+  @@index([listingId])
+  @@index([scanStatus])
+}
+
 // =============================================================================
-// ENQUIRIES & BOOKING REQUESTS
+// 10 & 11. ENQUIRY, CANDIDATE SHORTLISTING, AND BOOKING REQUEST
 // =============================================================================
 
 model Enquiry {
   id                   String        @id @default(cuid())
   referenceId          String        @unique
   vertical             VerticalType
-  source               String        @default("ENQUIRY_FORM")
+  sourcePage           String        @default("/enquire")
   fullName             String
   email                String
   phone                String
@@ -548,50 +690,63 @@ model Enquiry {
   spaceListingId       String?
   spaceSlug            String?
   spaceName            String?
-  verticalDetails      Json          @default("{}")
+  requirements         Json          @default("{}")
   notes                String?
-  consentAccepted      Boolean       @default(false)
+  consentToContact     Boolean       @default(false)
   consentTimestamp     DateTime?
   privacyPolicyVersion String?
   status               EnquiryStatus @default(NEW)
+  statusChangedAt      DateTime      @default(now())
   assignedAdminId      String?
   internalNotes        String?
   emailDelivered       Boolean       @default(false)
   emailError           String?
   emailAttemptedAt     DateTime?
   sourceIpHash         String?
+  deletedAt            DateTime?
+  retentionUntil       DateTime?
   createdAt            DateTime      @default(now())
   updatedAt            DateTime      @updatedAt
 
-  city              City?                     @relation(fields: [cityId], references: [id], onDelete: SetNull)
-  spaceListing      WorkspaceListing?         @relation(fields: [spaceListingId], references: [id], onDelete: SetNull)
-  assignedAdmin     AdminUser?                @relation("AssignedEnquiries", fields: [assignedAdminId], references: [id], onDelete: SetNull)
-  candidateListings EnquiryCandidateListing[]
-  bookingRequests   BookingRequest[]
+  city                City?                     @relation(fields: [cityId], references: [id], onDelete: SetNull)
+  spaceListing        WorkspaceListing?         @relation(fields: [spaceListingId], references: [id], onDelete: SetNull)
+  assignedAdmin       AdminUser?                @relation("AssignedEnquiries", fields: [assignedAdminId], references: [id], onDelete: SetNull)
+  candidateProperties EnquiryCandidateListing[]
+  bookingRequests     BookingRequest[]
 
+  @@index([cityId])
+  @@index([spaceListingId])
+  @@index([assignedAdminId])
   @@index([status, createdAt])
   @@index([vertical, createdAt])
   @@index([email])
 }
 
 model EnquiryCandidateListing {
-  id        String   @id @default(cuid())
-  enquiryId String
-  listingId String
-  note      String?
-  addedBy   String?
-  createdAt DateTime @default(now())
+  id         String   @id @default(cuid())
+  enquiryId  String
+  listingId  String
+  propertyId String?
+  note       String?
+  addedBy    String?
+  createdAt  DateTime @default(now())
+  updatedAt  DateTime @updatedAt
 
-  enquiry Enquiry          @relation(fields: [enquiryId], references: [id], onDelete: Cascade)
-  listing WorkspaceListing @relation(fields: [listingId], references: [id], onDelete: Cascade)
+  enquiry  Enquiry          @relation(fields: [enquiryId], references: [id], onDelete: Cascade)
+  listing  WorkspaceListing @relation(fields: [listingId], references: [id], onDelete: Cascade)
+  property Property?        @relation(fields: [propertyId], references: [id], onDelete: SetNull)
 
   @@unique([enquiryId, listingId])
+  @@index([enquiryId])
+  @@index([listingId])
+  @@index([propertyId])
 }
 
 model BookingRequest {
   id                   String        @id @default(cuid())
   referenceId          String        @unique
   enquiryId            String?
+  partnerId            String?
   spaceListingId       String?
   spaceUnitId          String?
   meetingRoomId        String?
@@ -602,23 +757,31 @@ model BookingRequest {
   companyName          String?
   vertical             VerticalType
   requestedDate        DateTime?
-  requestedEndDate     DateTime?
+  startTime            String?
+  endTime              String?
   durationLabel        String?
-  seatsOrQuantity      Int?
-  quotedAmountPaisa    Int?
+  timeZone             String        @default("Asia/Kolkata")
+  attendees            Int?
+  quotedAmount         Decimal?      @db.Decimal(12, 2)
+  confirmedValue       Decimal?      @db.Decimal(12, 2)
+  currency             String        @default("INR")
   notes                String?
-  consentAccepted      Boolean       @default(false)
+  consentToContact     Boolean       @default(false)
   consentTimestamp     DateTime?
   privacyPolicyVersion String?
   status               BookingStatus @default(NEW)
+  statusChangedAt      DateTime      @default(now())
   assignedAdminId      String?
   internalNotes        String?
   emailDelivered       Boolean       @default(false)
   emailError           String?
+  deletedAt            DateTime?
+  retentionUntil       DateTime?
   createdAt            DateTime      @default(now())
   updatedAt            DateTime      @updatedAt
 
   enquiry       Enquiry?          @relation(fields: [enquiryId], references: [id], onDelete: SetNull)
+  partner       Partner?          @relation(fields: [partnerId], references: [id], onDelete: SetNull)
   spaceListing  WorkspaceListing? @relation(fields: [spaceListingId], references: [id], onDelete: SetNull)
   spaceUnit     SpaceUnit?        @relation(fields: [spaceUnitId], references: [id], onDelete: SetNull)
   meetingRoom   MeetingRoom?      @relation(fields: [meetingRoomId], references: [id], onDelete: SetNull)
@@ -626,16 +789,57 @@ model BookingRequest {
   assignedAdmin AdminUser?        @relation("AssignedBookings", fields: [assignedAdminId], references: [id], onDelete: SetNull)
   payments      Payment[]
 
+  @@index([enquiryId])
+  @@index([partnerId])
+  @@index([spaceListingId])
+  @@index([assignedAdminId])
   @@index([status, createdAt])
 }
 
 // =============================================================================
-// PAYMENTS & COMMISSION LEDGER (Manual Recording + Gateway Plug-in Point)
+// 12 & 13. PAYMENTS, COMMISSION RULES & IMMUTABLE COMMISSION LEDGER
 // =============================================================================
+
+model CommissionRule {
+  id              String             @id @default(cuid())
+  name            String
+  vertical        VerticalType?
+  partnerId       String?
+  packageTier     PackageTier?
+  packagePlanId   String?
+  cityId          String?
+  transactionType String?            // PARTNER_PACKAGE | BOOKING | LISTING_FEE | OTHER
+  basis           CommissionBasis    @default(GROSS)
+  rateType        CommissionRateType @default(PERCENTAGE)
+  value           Decimal            @db.Decimal(12, 4) // Percentage (e.g. 15.0000) or Fixed INR
+  currency        String             @default("INR")
+  minCommission   Decimal?           @db.Decimal(12, 2)
+  priority        Int                @default(100)
+  isActive        Boolean            @default(true)
+  isPlaceholder   Boolean            @default(true)
+  effectiveFrom   DateTime           @default(now())
+  effectiveTo     DateTime?
+  notes           String?
+  createdAt       DateTime           @default(now())
+  updatedAt       DateTime           @updatedAt
+
+  partner     Partner?           @relation(fields: [partnerId], references: [id], onDelete: SetNull)
+  packagePlan PackagePlan?       @relation(fields: [packagePlanId], references: [id], onDelete: SetNull)
+  city        City?              @relation(fields: [cityId], references: [id], onDelete: SetNull)
+  payments    Payment[]
+  ledgers     CommissionLedger[]
+
+  @@index([partnerId])
+  @@index([packagePlanId])
+  @@index([cityId])
+  @@index([vertical, packageTier, isActive])
+}
 
 model Payment {
   id                        String        @id @default(cuid())
   referenceId               String        @unique
+  payerName                 String?
+  payerEmail                String?
   partnerApplicationId      String?
   partnerId                 String?
   bookingRequestId          String?
@@ -643,15 +847,19 @@ model Payment {
   commissionRuleId          String?
   appliedPackageSnapshot    Json?
   appliedCommissionSnapshot Json?
-  amountPaisa               Int
+  purpose                   String        @default("PARTNER_PACKAGE")
+  amount                    Decimal       @db.Decimal(12, 2)
   currency                  String        @default("INR")
-  paymentType               String        @default("PARTNER_PACKAGE")
   gatewayProvider           String        @default("MANUAL")
   gatewayOrderId            String?
   gatewayPaymentId          String?
   manualReference           String?
   paymentMethod             String?
   status                    PaymentStatus @default(PENDING)
+  statusChangedAt           DateTime      @default(now())
+  refundAmount              Decimal?      @db.Decimal(12, 2)
+  refundDetails             String?
+  refundedAt                DateTime?
   recordedByAdminId         String?
   verifiedByAdminId         String?
   verifiedAt                DateTime?
@@ -669,87 +877,72 @@ model Payment {
   verifiedByAdmin    AdminUser?          @relation("VerifiedPayments", fields: [verifiedByAdminId], references: [id], onDelete: SetNull)
   commissionLedgers  CommissionLedger[]
 
+  @@index([partnerApplicationId])
+  @@index([partnerId])
+  @@index([bookingRequestId])
+  @@index([packagePlanId])
   @@index([status, createdAt])
 }
 
 model CommissionLedger {
-  id                    String       @id @default(cuid())
-  paymentId             String
-  commissionRuleId      String?
-  appliedRuleSnapshot   Json
-  grossAmountPaisa      Int
-  commissionAmountPaisa Int
-  netPartnerAmountPaisa Int
-  currency              String       @default("INR")
-  status                LedgerStatus @default(ACCRUED)
-  notes                 String?
-  createdAt             DateTime     @default(now())
-  updatedAt             DateTime     @updatedAt
+  id                  String       @id @default(cuid())
+  paymentId           String
+  commissionRuleId    String?
+  appliedRuleSnapshot Json
+  grossAmount         Decimal      @db.Decimal(12, 2)
+  commissionAmount    Decimal      @db.Decimal(12, 2)
+  netPartnerAmount    Decimal      @db.Decimal(12, 2)
+  currency            String       @default("INR")
+  status              LedgerStatus @default(ACCRUED)
+  settledAt           DateTime?
+  notes               String?
+  createdAt           DateTime     @default(now())
+  updatedAt           DateTime     @updatedAt
 
   payment        Payment         @relation(fields: [paymentId], references: [id], onDelete: Cascade)
   commissionRule CommissionRule? @relation(fields: [commissionRuleId], references: [id], onDelete: SetNull)
 
   @@index([paymentId])
-  @@index([status])
+  @@index([commissionRuleId])
+  @@index([status, createdAt])
 }
 
 // =============================================================================
-// PROMOTIONS, PRIVATE UPLOADS & CONFIGURABLE SETTINGS / LEGAL DOCS
+// 14. PROMOTION / FEATURED PLACEMENT, LEGAL DOCS & CONFIGURABLE SETTINGS
 // =============================================================================
 
 model Promotion {
-  id                String        @id @default(cuid())
-  title             String
-  code              String?       @unique
-  promoType         PromotionType @default(FEATURED_PLACEMENT)
-  placementSlot     PlacementSlot @default(HOMEPAGE_FEATURED)
-  listingId         String?
-  cityId            String?
-  packagePlanId     String?
-  discountPercent   Int?
-  discountFlatPaisa Int?
-  startsAt          DateTime      @default(now())
-  endsAt            DateTime?
-  isActive          Boolean       @default(true)
-  isPlaceholder     Boolean       @default(true)
-  notes             String?
-  createdAt         DateTime      @default(now())
-  updatedAt         DateTime      @updatedAt
+  id              String        @id @default(cuid())
+  title           String
+  code            String?       @unique
+  promoType       PromotionType @default(FEATURED_PLACEMENT)
+  placementSlot   PlacementSlot @default(HOMEPAGE_FEATURED)
+  priority        Int           @default(100)
+  propertyId      String?
+  listingId       String?
+  cityId          String?
+  packagePlanId   String?
+  discountPercent Decimal?      @db.Decimal(5, 2)
+  discountFlat    Decimal?      @db.Decimal(12, 2)
+  currency        String        @default("INR")
+  startsAt        DateTime      @default(now())
+  endsAt          DateTime?
+  status          String        @default("ACTIVE") // ACTIVE | PAUSED | ENDED
+  isActive        Boolean       @default(true)
+  isPlaceholder   Boolean       @default(false)
+  notes           String?
+  createdAt       DateTime      @default(now())
+  updatedAt       DateTime      @updatedAt
 
+  property    Property?         @relation(fields: [propertyId], references: [id], onDelete: SetNull)
   listing     WorkspaceListing? @relation(fields: [listingId], references: [id], onDelete: SetNull)
   city        City?             @relation(fields: [cityId], references: [id], onDelete: SetNull)
   packagePlan PackagePlan?      @relation(fields: [packagePlanId], references: [id], onDelete: SetNull)
 
-  @@index([isActive, startsAt, endsAt])
-}
-
-model PrivateFile {
-  id                   String        @id @default(cuid())
-  partnerApplicationId String?
-  partnerId            String?
-  propertyId           String?
-  listingId            String?
-  category             FileCategory
-  originalName         String
-  mimeType             String
-  sizeBytes            Int
-  storageDriver        StorageDriver
-  storageKey           String        @unique
-  sha256               String
-  scanStatus           ScanStatus    @default(PENDING)
-  scanEngine           String?
-  scanDetails          String?
-  scannedAt            DateTime?
-  uploadedByEmail      String?
-  createdAt            DateTime      @default(now())
-
-  partnerApplication PartnerApplication? @relation(fields: [partnerApplicationId], references: [id], onDelete: Cascade)
-  partner            Partner?            @relation(fields: [partnerId], references: [id], onDelete: SetNull)
-  property           Property?           @relation(fields: [propertyId], references: [id], onDelete: SetNull)
-  listing            WorkspaceListing?   @relation(fields: [listingId], references: [id], onDelete: SetNull)
-
-  @@index([partnerApplicationId])
-  @@index([scanStatus])
+  @@index([propertyId])
+  @@index([listingId])
+  @@index([cityId])
+  @@index([status, isActive, startsAt, endsAt])
 }
 
 model LegalDocument {

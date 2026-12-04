@@ -1,6 +1,5 @@
 import { prisma, isDatabaseConfigured } from "@/lib/db";
 import {
-  ALL_SPACES,
   CITIES,
   CityDefinition,
   CitySlug,
@@ -17,8 +16,23 @@ type ListingWithRelations = Prisma.WorkspaceListingGetPayload<{
     virtualAddressService: true;
     meetingRooms: true;
     spaceUnits: true;
+    publicMedia: true;
   };
 }>;
+
+function formatPublicPriceLabel(
+  baseRate: Prisma.Decimal | null,
+  currency: string,
+  priceUnit: string,
+  pricingLabel: string
+): string {
+  if (baseRate === null || baseRate === undefined) {
+    return "Enquire for pricing";
+  }
+  const formatted = Number(baseRate).toLocaleString("en-IN");
+  const symbol = currency === "INR" ? "₹" : `${currency} `;
+  return `${symbol}${formatted} / ${priceUnit.replace(/_/g, " ").toLowerCase()}` || pricingLabel;
+}
 
 function mapDbListingToPublic(row: ListingWithRelations): SpaceListing {
   const verticalSlug = verticalEnumToSlug(row.vertical) as VerticalSlug;
@@ -26,21 +40,25 @@ function mapDbListingToPublic(row: ListingWithRelations): SpaceListing {
 
   const virtualAddressCapabilities: VirtualAddressCapabilities | undefined = va
     ? {
-        mailingAddressAvailable: va.mailingAddressAvailable,
-        mailingAddressConfirmedByProvider: va.mailingAddressConfirmedByProvider,
+        mailingAddressAvailable: va.mailingAvailable,
+        mailingAddressConfirmedByProvider: va.mailingConfirmed,
         mailingNotes: va.mailingNotes ?? undefined,
         registeredOfficeAvailable: va.registeredOfficeAvailable,
-        registeredOfficeConfirmedByProvider: va.registeredOfficeConfirmedByProvider,
+        registeredOfficeConfirmedByProvider: va.registeredOfficeConfirmed,
         registeredOfficeNotes: va.registeredOfficeNotes ?? undefined,
-        gstRegistrationAvailable: va.gstRegistrationAvailable,
-        gstConfirmedByProvider: va.gstConfirmedByProvider,
-        gstNotes: va.gstNotes ?? undefined,
-        mailForwardingIncluded: va.mailForwardingIncluded,
-        scanAlertsIncluded: va.scanAlertsIncluded,
-        nocRentAgreementIncluded: va.nocRentAgreementIncluded,
-        utilityBillIncluded: va.utilityBillIncluded,
+        gstRegistrationAvailable: va.gstUseAvailable,
+        gstConfirmedByProvider: va.gstUseConfirmed,
+        gstNotes: va.gstUseNotes ?? undefined,
+        mailHandlingRules: va.mailHandlingRules ?? undefined,
+        operatingHours: va.operatingHours ?? undefined,
+        collectionHours: va.collectionHours ?? undefined,
       }
     : undefined;
+
+  const publicImages = row.publicMedia
+    .slice()
+    .sort((a, b) => a.sortOrder - b.sortOrder)
+    .map((m) => m.storageKey);
 
   return {
     slug: row.slug,
@@ -51,32 +69,41 @@ function mapDbListingToPublic(row: ListingWithRelations): SpaceListing {
     microMarket: row.microMarket,
     addressLine: row.addressLine,
     summary: row.summary,
-    pricingNote: row.pricingLabel,
+    pricingNote: formatPublicPriceLabel(
+      row.baseRate,
+      row.currency,
+      row.priceUnit,
+      row.pricingLabel
+    ),
     capacityLabel: row.capacityLabel,
     availabilityLabel: row.availabilityLabel,
     featured: row.featured,
-    isPlaceholder: row.isPlaceholder,
-    isPricePlaceholder: row.isPricePlaceholder,
+    isPricePlaceholder: row.baseRate === null,
     highlights: Array.isArray(row.highlights) ? (row.highlights as string[]) : [],
     amenities: Array.isArray(row.amenities) ? (row.amenities as string[]) : [],
     specs:
       typeof row.specs === "object" && row.specs !== null
         ? (row.specs as Record<string, string>)
         : {},
-    images: Array.isArray(row.publicImages) ? (row.publicImages as string[]) : [],
+    images: publicImages,
     virtualAddressCapabilities,
   };
 }
 
 /**
- * Only approved and published listings that are not paused or expired show publicly.
+ * Reusable public-access guard:
+ * ONLY listings with status PUBLISHED (not paused, not deleted, not expired)
+ * may ever be returned by public queries.
  */
-function publishedListingWhere(extra?: Prisma.WorkspaceListingWhereInput): Prisma.WorkspaceListingWhereInput {
+export function buildPublishedListingWhere(
+  extra?: Prisma.WorkspaceListingWhereInput
+): Prisma.WorkspaceListingWhereInput {
   const now = new Date();
   return {
     status: "PUBLISHED",
-    approvedAt: { not: null },
+    deletedAt: null,
     OR: [{ expiresAt: null }, { expiresAt: { gt: now } }],
+    city: { isActive: true },
     ...extra,
   };
 }
@@ -87,19 +114,14 @@ export async function getPublishedSpaces(filters?: {
   featuredOnly?: boolean;
 }): Promise<SpaceListing[]> {
   if (!isDatabaseConfigured()) {
-    return ALL_SPACES.filter((s) => {
-      if (filters?.vertical && s.vertical !== filters.vertical) return false;
-      if (filters?.citySlug && s.city !== filters.citySlug) return false;
-      if (filters?.featuredOnly && !s.featured) return false;
-      return true;
-    });
+    return [];
   }
 
   try {
     const rows = await prisma.workspaceListing.findMany({
-      where: publishedListingWhere({
+      where: buildPublishedListingWhere({
         ...(filters?.vertical ? { vertical: slugToVerticalEnum(filters.vertical) } : {}),
-        ...(filters?.citySlug ? { city: { slug: filters.citySlug, isActive: true } } : { city: { isActive: true } }),
+        ...(filters?.citySlug ? { city: { slug: filters.citySlug, isActive: true } } : {}),
         ...(filters?.featuredOnly ? { featured: true } : {}),
       }),
       include: {
@@ -107,41 +129,38 @@ export async function getPublishedSpaces(filters?: {
         virtualAddressService: true,
         meetingRooms: true,
         spaceUnits: true,
+        publicMedia: true,
       },
       orderBy: [{ featured: "desc" }, { publishedAt: "desc" }, { createdAt: "desc" }],
     });
 
     return rows.map(mapDbListingToPublic);
   } catch (err) {
-    console.warn("DB unavailable for getPublishedSpaces, falling back safely:", err);
-    return ALL_SPACES.filter((s) => {
-      if (filters?.vertical && s.vertical !== filters.vertical) return false;
-      if (filters?.citySlug && s.city !== filters.citySlug) return false;
-      if (filters?.featuredOnly && !s.featured) return false;
-      return true;
-    });
+    console.warn("DB unavailable for getPublishedSpaces:", err);
+    return [];
   }
 }
 
 export async function getPublishedSpaceBySlug(slug: string): Promise<SpaceListing | null> {
   if (!isDatabaseConfigured()) {
-    return ALL_SPACES.find((s) => s.slug === slug) ?? null;
+    return null;
   }
 
   try {
     const row = await prisma.workspaceListing.findFirst({
-      where: publishedListingWhere({ slug, city: { isActive: true } }),
+      where: buildPublishedListingWhere({ slug }),
       include: {
         city: true,
         virtualAddressService: true,
         meetingRooms: true,
         spaceUnits: true,
+        publicMedia: true,
       },
     });
     return row ? mapDbListingToPublic(row) : null;
   } catch (err) {
     console.warn("DB unavailable for getPublishedSpaceBySlug:", err);
-    return ALL_SPACES.find((s) => s.slug === slug) ?? null;
+    return null;
   }
 }
 
@@ -167,6 +186,8 @@ export async function getActiveCities(): Promise<CityDefinition[]> {
     return cities.map((c) => ({
       slug: c.slug as CitySlug,
       name: c.name,
+      state: c.state,
+      country: c.country,
       regionLabel: c.regionLabel,
       tagline: c.tagline,
       description: c.description,

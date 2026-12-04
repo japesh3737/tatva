@@ -9,18 +9,22 @@ const createPromoSchema = z.object({
   code: z.string().trim().max(40).optional(),
   promoType: z.enum(["FEATURED_PLACEMENT", "DISCOUNT", "LAUNCH_OFFER"]).default("FEATURED_PLACEMENT"),
   placementSlot: z.enum(["HOMEPAGE_FEATURED", "VERTICAL_TOP", "CITY_TOP"]).default("HOMEPAGE_FEATURED"),
+  priority: z.number().int().min(1).max(1000).optional().default(100),
+  propertyId: z.string().nullable().optional(),
   listingId: z.string().nullable().optional(),
   cityId: z.string().nullable().optional(),
   packagePlanId: z.string().nullable().optional(),
-  discountPercent: z.number().int().min(0).max(100).nullable().optional(),
+  discountPercent: z.union([z.number().min(0).max(100), z.string()]).nullable().optional(),
+  discountFlat: z.union([z.number().nonnegative(), z.string()]).nullable().optional(),
   endsAt: z.string().nullable().optional(),
-  isPlaceholder: z.boolean().optional().default(true),
+  isPlaceholder: z.boolean().optional().default(false),
   notes: z.string().max(1000).optional(),
 });
 
 const patchPromoSchema = z.object({
   id: z.string().min(1),
   isActive: z.boolean().optional(),
+  status: z.enum(["ACTIVE", "PAUSED", "ENDED"]).optional(),
   isPlaceholder: z.boolean().optional(),
   endsAt: z.string().nullable().optional(),
 });
@@ -37,7 +41,7 @@ export async function GET() {
       city: { select: { id: true, name: true } },
       packagePlan: { select: { id: true, name: true } },
     },
-    orderBy: { createdAt: "desc" },
+    orderBy: [{ priority: "asc" }, { createdAt: "desc" }],
   });
   return NextResponse.json({ success: true, items });
 }
@@ -63,11 +67,25 @@ export async function POST(request: Request) {
       code: d.code?.trim() || null,
       promoType: d.promoType,
       placementSlot: d.placementSlot,
+      priority: d.priority,
+      propertyId: d.propertyId ?? null,
       listingId: d.listingId ?? null,
       cityId: d.cityId ?? null,
       packagePlanId: d.packagePlanId ?? null,
-      discountPercent: d.discountPercent ?? null,
+      discountPercent:
+        d.discountPercent !== null &&
+        d.discountPercent !== undefined &&
+        String(d.discountPercent).trim() !== ""
+          ? String(Number(d.discountPercent).toFixed(2))
+          : null,
+      discountFlat:
+        d.discountFlat !== null &&
+        d.discountFlat !== undefined &&
+        String(d.discountFlat).trim() !== ""
+          ? String(Number(d.discountFlat).toFixed(2))
+          : null,
       endsAt: d.endsAt ? new Date(d.endsAt) : null,
+      status: "ACTIVE",
       isActive: true,
       isPlaceholder: d.isPlaceholder,
       notes: d.notes ?? null,
@@ -111,10 +129,14 @@ export async function PATCH(request: Request) {
     return NextResponse.json({ success: false, message: "Promotion not found." }, { status: 404 });
   }
 
+  const nextActive = d.isActive ?? existing.isActive;
+  const nextStatus = d.status ?? (nextActive ? "ACTIVE" : "PAUSED");
+
   const updated = await prisma.promotion.update({
     where: { id: d.id },
     data: {
-      ...(d.isActive !== undefined ? { isActive: d.isActive } : {}),
+      isActive: nextActive,
+      status: nextStatus,
       ...(d.isPlaceholder !== undefined ? { isPlaceholder: d.isPlaceholder } : {}),
       ...(d.endsAt !== undefined ? { endsAt: d.endsAt ? new Date(d.endsAt) : null } : {}),
     },
@@ -125,7 +147,7 @@ export async function PATCH(request: Request) {
     action: "PROMOTION_UPDATED",
     entityType: "Promotion",
     entityId: existing.id,
-    summary: `Updated promotion "${existing.title}" (isActive=${updated.isActive})`,
+    summary: `Updated promotion "${existing.title}" (status=${updated.status})`,
     beforeData: existing,
     afterData: updated,
     ipAddress: getClientIp(request),

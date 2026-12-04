@@ -10,6 +10,7 @@ import { getClientIp } from "@/lib/security";
 const createBookingSchema = z.object({
   enquiryId: z.string().optional(),
   spaceListingId: z.string().optional(),
+  partnerId: z.string().optional(),
   customerName: z.string().trim().min(2),
   customerEmail: z.string().trim().email(),
   customerPhone: z.string().trim().min(5),
@@ -22,9 +23,12 @@ const createBookingSchema = z.object({
     "INTERIOR_DESIGN",
   ]),
   requestedDate: z.string().optional(),
+  startTime: z.string().optional(),
+  endTime: z.string().optional(),
   durationLabel: z.string().optional(),
-  seatsOrQuantity: z.number().int().positive().optional(),
-  quotedAmountPaisa: z.number().int().nonnegative().optional(),
+  timeZone: z.string().optional().default("Asia/Kolkata"),
+  attendees: z.number().int().positive().optional(),
+  quotedAmount: z.union([z.number().nonnegative(), z.string()]).nullable().optional(),
   notes: z.string().optional(),
 });
 
@@ -51,6 +55,7 @@ export async function GET(request: Request) {
 
   const rows = await prisma.bookingRequest.findMany({
     where: {
+      deletedAt: null,
       ...(status ? { status: status as BookingStatus } : {}),
       ...(q
         ? {
@@ -76,6 +81,7 @@ export async function GET(request: Request) {
       [
         "Reference ID",
         "Status",
+        "Status Changed At",
         "Vertical",
         "Customer Name",
         "Email",
@@ -84,12 +90,15 @@ export async function GET(request: Request) {
         "Listing",
         "Requested Date",
         "Duration",
-        "Quoted INR",
+        "Quoted Amount",
+        "Confirmed Value",
+        "Currency",
         "Created At",
       ],
       rows.map((r) => [
         r.referenceId,
         r.status,
+        r.statusChangedAt,
         r.vertical,
         r.customerName,
         r.customerEmail,
@@ -98,7 +107,9 @@ export async function GET(request: Request) {
         r.spaceListing?.title || "",
         r.requestedDate || "",
         r.durationLabel || "",
-        r.quotedAmountPaisa !== null ? (r.quotedAmountPaisa / 100).toFixed(2) : "",
+        r.quotedAmount !== null ? Number(r.quotedAmount).toFixed(2) : "",
+        r.confirmedValue !== null ? Number(r.confirmedValue).toFixed(2) : "",
+        r.currency,
         r.createdAt,
       ])
     );
@@ -131,10 +142,17 @@ export async function POST(request: Request) {
 
   const d = parsed.data;
   const referenceId = generateReferenceId("BKG");
+  const now = new Date();
+  const quotedDecimal =
+    d.quotedAmount !== null && d.quotedAmount !== undefined && String(d.quotedAmount).trim() !== ""
+      ? String(Number(d.quotedAmount).toFixed(2))
+      : null;
+
   const created = await prisma.bookingRequest.create({
     data: {
       referenceId,
       enquiryId: d.enquiryId ?? null,
+      partnerId: d.partnerId ?? null,
       spaceListingId: d.spaceListingId ?? null,
       customerName: d.customerName,
       customerEmail: d.customerEmail,
@@ -142,13 +160,17 @@ export async function POST(request: Request) {
       companyName: d.companyName ?? null,
       vertical: d.vertical,
       requestedDate: d.requestedDate ? new Date(d.requestedDate) : null,
+      startTime: d.startTime ?? null,
+      endTime: d.endTime ?? null,
       durationLabel: d.durationLabel ?? null,
-      seatsOrQuantity: d.seatsOrQuantity ?? null,
-      quotedAmountPaisa: d.quotedAmountPaisa ?? null,
+      timeZone: d.timeZone,
+      attendees: d.attendees ?? null,
+      quotedAmount: quotedDecimal,
       notes: d.notes ?? null,
-      consentAccepted: true,
-      consentTimestamp: new Date(),
+      consentToContact: true,
+      consentTimestamp: now,
       status: "NEW",
+      statusChangedAt: now,
       assignedAdminId: auth.admin.id,
     },
   });

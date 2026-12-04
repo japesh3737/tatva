@@ -19,7 +19,8 @@ const patchBookingSchema = z.object({
     ])
     .optional(),
   assignedAdminId: z.string().nullable().optional(),
-  quotedAmountPaisa: z.number().int().nonnegative().nullable().optional(),
+  quotedAmount: z.union([z.number().nonnegative(), z.string()]).nullable().optional(),
+  confirmedValue: z.union([z.number().nonnegative(), z.string()]).nullable().optional(),
   internalNotes: z.string().max(4000).optional(),
 });
 
@@ -60,13 +61,26 @@ export async function PATCH(
     );
   }
 
+  const statusChanged = data.status && data.status !== existing.status;
+
+  const toDecimalOrUndefined = (v: number | string | null | undefined) =>
+    v === undefined
+      ? undefined
+      : v === null || String(v).trim() === ""
+      ? null
+      : String(Number(v).toFixed(2));
+
   const updated = await prisma.bookingRequest.update({
     where: { id },
     data: {
       ...(data.status ? { status: data.status as BookingStatus } : {}),
+      ...(statusChanged ? { statusChangedAt: new Date() } : {}),
       ...(data.assignedAdminId !== undefined ? { assignedAdminId: data.assignedAdminId } : {}),
-      ...(data.quotedAmountPaisa !== undefined
-        ? { quotedAmountPaisa: data.quotedAmountPaisa }
+      ...(toDecimalOrUndefined(data.quotedAmount) !== undefined
+        ? { quotedAmount: toDecimalOrUndefined(data.quotedAmount) }
+        : {}),
+      ...(toDecimalOrUndefined(data.confirmedValue) !== undefined
+        ? { confirmedValue: toDecimalOrUndefined(data.confirmedValue) }
         : {}),
       ...(data.internalNotes !== undefined ? { internalNotes: data.internalNotes } : {}),
     },
@@ -84,11 +98,13 @@ export async function PATCH(
     summary: `Booking ${existing.referenceId}: status ${existing.status} -> ${updated.status}`,
     beforeData: {
       status: existing.status,
-      quotedAmountPaisa: existing.quotedAmountPaisa,
+      quotedAmount: existing.quotedAmount,
+      confirmedValue: existing.confirmedValue,
     },
     afterData: {
       status: updated.status,
-      quotedAmountPaisa: updated.quotedAmountPaisa,
+      quotedAmount: updated.quotedAmount,
+      confirmedValue: updated.confirmedValue,
     },
     ipAddress: getClientIp(request),
   });

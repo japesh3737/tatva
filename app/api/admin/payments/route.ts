@@ -13,6 +13,8 @@ import {
 import { getClientIp } from "@/lib/security";
 
 const createPaymentSchema = z.object({
+  payerName: z.string().max(160).optional(),
+  payerEmail: z.string().email().optional().or(z.literal("")),
   partnerApplicationId: z.string().optional(),
   partnerId: z.string().optional(),
   bookingRequestId: z.string().optional(),
@@ -26,8 +28,9 @@ const createPaymentSchema = z.object({
       "INTERIOR_DESIGN",
     ])
     .optional(),
-  amountPaisa: z.number().int().nonnegative(),
-  paymentType: z
+  amount: z.union([z.number().nonnegative(), z.string()]),
+  currency: z.string().trim().max(10).optional().default("INR"),
+  purpose: z
     .enum(["PARTNER_PACKAGE", "BOOKING", "LISTING_FEE", "OTHER"])
     .default("PARTNER_PACKAGE"),
   paymentMethod: z.string().max(80).optional(),
@@ -96,8 +99,10 @@ export async function GET(request: Request) {
       [
         "Reference ID",
         "Status",
-        "Type",
-        "Amount INR",
+        "Status Changed At",
+        "Purpose",
+        "Amount",
+        "Currency",
         "Gateway",
         "Manual Reference",
         "Method",
@@ -108,8 +113,10 @@ export async function GET(request: Request) {
       items.map((p) => [
         p.referenceId,
         p.status,
-        p.paymentType,
-        (p.amountPaisa / 100).toFixed(2),
+        p.statusChangedAt,
+        p.purpose,
+        Number(p.amount).toFixed(2),
+        p.currency,
         p.gatewayProvider,
         p.manualReference || "",
         p.paymentMethod || "",
@@ -146,6 +153,15 @@ export async function POST(request: Request) {
   }
 
   const d = parsed.data;
+  const amountNum = Number(d.amount);
+  if (!Number.isFinite(amountNum) || amountNum < 0) {
+    return NextResponse.json(
+      { success: false, message: "Enter a valid non-negative payment amount." },
+      { status: 400 }
+    );
+  }
+  const amountDecimal = amountNum.toFixed(2);
+
   if (
     (d.status === "PAID" || d.status === "MANUALLY_VERIFIED") &&
     (!d.manualReference || !d.manualReference.trim())
@@ -153,7 +169,8 @@ export async function POST(request: Request) {
     return NextResponse.json(
       {
         success: false,
-        message: "A manual bank/UTR/cheque reference is required to mark a payment as Paid or Manually Verified.",
+        message:
+          "A manual bank/UTR/cheque reference is required to mark a payment as Paid or Manually Verified.",
       },
       { status: 400 }
     );
@@ -165,17 +182,20 @@ export async function POST(request: Request) {
 
   const rule = await resolveCommissionRule({
     vertical: (d.vertical as VerticalType | undefined) ?? null,
+    partnerId: d.partnerId ?? null,
     packageTier: pkg?.tier ?? null,
+    packagePlanId: pkg?.id ?? null,
+    transactionType: d.purpose,
   });
 
-  const commissionCalc = computeCommissionFromRule(d.amountPaisa, rule);
+  const commissionCalc = computeCommissionFromRule(amountDecimal, rule);
   const referenceId = generateReferenceId("PAY");
   const gateway = getPaymentGatewayAdapter();
   const order = await gateway.createOrder({
     referenceId,
-    amountPaisa: d.amountPaisa,
-    currency: "INR",
-    customerEmail: auth.admin.email,
+    amount: amountDecimal,
+    currency: d.currency,
+    customerEmail: d.payerEmail || auth.admin.email,
     notes: d.notes,
   });
 
@@ -185,6 +205,8 @@ export async function POST(request: Request) {
   const payment = await prisma.payment.create({
     data: {
       referenceId,
+      payerName: d.payerName || null,
+      payerEmail: d.payerEmail || null,
       partnerApplicationId: d.partnerApplicationId ?? null,
       partnerId: d.partnerId ?? null,
       bookingRequestId: d.bookingRequestId ?? null,
@@ -196,20 +218,23 @@ export async function POST(request: Request) {
             slug: pkg.slug,
             name: pkg.name,
             tier: pkg.tier,
-            priceInrPaisa: pkg.priceInrPaisa,
+            fee: pkg.fee ? String(pkg.fee) : null,
+            currency: pkg.currency,
             billingCycle: pkg.billingCycle,
+            version: pkg.currentVersion,
             isPlaceholder: pkg.isPlaceholder,
           }
         : undefined,
       appliedCommissionSnapshot: commissionCalc.appliedRuleSnapshot,
-      amountPaisa: d.amountPaisa,
-      currency: "INR",
-      paymentType: d.paymentType,
+      purpose: d.purpose,
+      amount: amountDecimal,
+      currency: d.currency,
       gatewayProvider: order.provider,
       gatewayOrderId: order.gatewayOrderId,
       manualReference: d.manualReference?.trim() || null,
       paymentMethod: d.paymentMethod?.trim() || "BANK_TRANSFER_MANUAL",
       status: d.status as PaymentStatus,
+      statusChangedAt: now,
       recordedByAdminId: auth.admin.id,
       verifiedByAdminId: isVerified ? auth.admin.id : null,
       verifiedAt: isVerified ? now : null,
@@ -219,11 +244,11 @@ export async function POST(request: Request) {
         create: {
           commissionRuleId: commissionCalc.ruleId,
           appliedRuleSnapshot: commissionCalc.appliedRuleSnapshot,
-          grossAmountPaisa: d.amountPaisa,
-          commissionAmountPaisa: commissionCalc.commissionAmountPaisa,
-          netPartnerAmountPaisa: commissionCalc.netPartnerAmountPaisa,
-          currency: "INR",
-          status: isVerified ? "ACCRUED" : "ACCRUED",
+          grossAmount: amountDecimal,
+          commissionAmount: commissionCalc.commissionAmount,
+          netPartnerAmount: commissionCalc.netPartnerAmount,
+          currency: d.currency,
+          status: "ACCRUED",
         },
       },
     },
@@ -244,11 +269,12 @@ export async function POST(request: Request) {
     action: "PAYMENT_RECORDED",
     entityType: "Payment",
     entityId: payment.id,
-    summary: `Recorded payment ${payment.referenceId} (${payment.status}, INR ${(payment.amountPaisa / 100).toFixed(2)})`,
+    summary: `Recorded payment ${payment.referenceId} (${payment.status}, ${payment.currency} ${amountDecimal})`,
     afterData: {
       referenceId: payment.referenceId,
       status: payment.status,
-      amountPaisa: payment.amountPaisa,
+      amount: amountDecimal,
+      currency: payment.currency,
       appliedCommissionSnapshot: commissionCalc.appliedRuleSnapshot,
     },
     ipAddress: getClientIp(request),

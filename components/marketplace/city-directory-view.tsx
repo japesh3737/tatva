@@ -137,7 +137,7 @@ export function CityDirectoryView({
         {filtered.length === 0 ? (
           <div className="p-12 bg-[#320700]/70 border border-[#F6EAD8]/15 text-center space-y-4">
             <p className="text-sm text-[#F6EAD8]/80 font-light">
-              No published sample listings in this vertical for {city.name} yet. Send an enquiry below and our team will source verified spaces in {city.name}.
+              No published listings in this vertical for {city.name} yet. Send an enquiry below and our team will source verified spaces in {city.name}.
             </p>
             <a
               href="#city-enquiry"

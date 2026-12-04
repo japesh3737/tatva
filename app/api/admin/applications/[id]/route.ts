@@ -115,16 +115,21 @@ export async function PATCH(
         cityId: cityRow?.id ?? null,
         addressLine: existing.propertyAddress,
         websiteUrl: existing.websiteUrl,
+        verificationStatus: "VERIFIED",
         status: "ACTIVE",
       },
     });
     partnerId = partner.id;
   }
 
+  const now = new Date();
+  const statusChanged = data.status && data.status !== existing.status;
+
   const updated = await prisma.partnerApplication.update({
     where: { id },
     data: {
       ...(data.status ? { status: data.status as PartnerApplicationStatus } : {}),
+      ...(statusChanged ? { statusChangedAt: now } : {}),
       ...(data.paymentStatus ? { paymentStatus: data.paymentStatus as PaymentStatus } : {}),
       ...(data.assignedAdminId !== undefined ? { assignedAdminId: data.assignedAdminId } : {}),
       ...(data.reviewNotes !== undefined ? { reviewNotes: data.reviewNotes } : {}),
@@ -136,7 +141,7 @@ export async function PATCH(
     include: {
       assignedAdmin: { select: { id: true, name: true, email: true } },
       packagePlan: { select: { id: true, name: true, tier: true } },
-      files: {
+      privateDocuments: {
         select: {
           id: true,
           category: true,

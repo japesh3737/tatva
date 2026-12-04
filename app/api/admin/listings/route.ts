@@ -9,16 +9,16 @@ const createListingSchema = z.object({
   slug: z.string().trim().min(3).max(140),
   title: z.string().trim().min(3).max(200),
   cityId: z.string().min(1),
+  localityId: z.string().nullable().optional(),
   partnerId: z.string().nullable().optional(),
   vertical: z.enum(["VIRTUAL_ADDRESS", "COWORKING", "MEETING_ROOM", "PRIVATE_OFFICE"]),
   microMarket: z.string().trim().min(2).max(120),
   addressLine: z.string().trim().min(5).max(300),
   summary: z.string().trim().min(10).max(2000),
-  pricingLabel: z.string().trim().max(120).optional().default("Custom quote on enquiry"),
-  basePricePaisa: z.number().int().nonnegative().nullable().optional(),
+  pricingLabel: z.string().trim().max(120).optional().default("Enquire for pricing"),
+  baseRate: z.union([z.number().nonnegative(), z.string()]).nullable().optional(),
+  currency: z.string().trim().max(10).optional().default("INR"),
   priceUnit: z.string().trim().max(40).optional().default("CUSTOM_QUOTE"),
-  isPricePlaceholder: z.boolean().optional().default(true),
-  isPlaceholder: z.boolean().optional().default(false),
   capacityLabel: z.string().trim().min(2).max(160),
   availabilityLabel: z.string().trim().min(2).max(160),
   featured: z.boolean().optional().default(false),
@@ -27,19 +27,18 @@ const createListingSchema = z.object({
   publicImages: z.array(z.string()).optional().default([]),
   virtualAddressService: z
     .object({
-      mailingAddressAvailable: z.boolean().default(false),
-      mailingAddressConfirmedByProvider: z.boolean().default(false),
+      mailingAvailable: z.boolean().default(false),
+      mailingConfirmed: z.boolean().default(false),
       mailingNotes: z.string().optional(),
       registeredOfficeAvailable: z.boolean().default(false),
-      registeredOfficeConfirmedByProvider: z.boolean().default(false),
+      registeredOfficeConfirmed: z.boolean().default(false),
       registeredOfficeNotes: z.string().optional(),
-      gstRegistrationAvailable: z.boolean().default(false),
-      gstConfirmedByProvider: z.boolean().default(false),
-      gstNotes: z.string().optional(),
-      mailForwardingIncluded: z.boolean().default(false),
-      scanAlertsIncluded: z.boolean().default(false),
-      nocRentAgreementIncluded: z.boolean().default(false),
-      utilityBillIncluded: z.boolean().default(false),
+      gstUseAvailable: z.boolean().default(false),
+      gstUseConfirmed: z.boolean().default(false),
+      gstUseNotes: z.string().optional(),
+      mailHandlingRules: z.string().optional(),
+      operatingHours: z.string().optional(),
+      collectionHours: z.string().optional(),
     })
     .optional(),
 });
@@ -58,6 +57,7 @@ export async function GET(request: Request) {
   const [items, cities, partners] = await Promise.all([
     prisma.workspaceListing.findMany({
       where: {
+        deletedAt: null,
         ...(status ? { status: status as ListingStatus } : {}),
         ...(vertical ? { vertical: vertical as VerticalType } : {}),
         ...(q
@@ -76,6 +76,7 @@ export async function GET(request: Request) {
         virtualAddressService: true,
         meetingRooms: true,
         spaceUnits: true,
+        publicMedia: { orderBy: { sortOrder: "asc" } },
       },
       orderBy: [{ featured: "desc" }, { updatedAt: "desc" }],
     }),
@@ -112,44 +113,88 @@ export async function POST(request: Request) {
     .replace(/[^a-z0-9-]+/g, "-")
     .replace(/^-+|-+$/g, "");
 
+  const now = new Date();
+  const baseRateDecimal =
+    data.baseRate !== null && data.baseRate !== undefined && String(data.baseRate).trim() !== ""
+      ? String(Number(data.baseRate).toFixed(2))
+      : null;
+
+  const property = await prisma.property.create({
+    data: {
+      partnerId: data.partnerId ?? null,
+      cityId: data.cityId,
+      localityId: data.localityId ?? null,
+      name: data.title,
+      slug: `${cleanSlug}-prop-${Date.now().toString().slice(-4)}`,
+      addressLine: data.addressLine,
+      workspaceType: data.vertical,
+      description: data.summary,
+      highlights: data.highlights,
+      amenities: data.amenities,
+      status: "DRAFT",
+      statusChangedAt: now,
+      lastUpdatedAt: now,
+      featured: data.featured,
+    },
+  });
+
+  const imagesToCreate =
+    data.publicImages.length > 0
+      ? data.publicImages
+      : ["/project-photos/turnkey/WhatsApp Image 2026-09-24 at 8.26.16 PM.jpeg"];
+
   const created = await prisma.workspaceListing.create({
     data: {
       slug: cleanSlug,
       title: data.title,
+      propertyId: property.id,
       cityId: data.cityId,
+      localityId: data.localityId ?? null,
       partnerId: data.partnerId ?? null,
       vertical: data.vertical,
       microMarket: data.microMarket,
       addressLine: data.addressLine,
       summary: data.summary,
       pricingLabel: data.pricingLabel,
-      basePricePaisa: data.basePricePaisa ?? null,
+      baseRate: baseRateDecimal,
+      currency: data.currency,
       priceUnit: data.priceUnit,
-      isPricePlaceholder: data.isPricePlaceholder,
-      isPlaceholder: data.isPlaceholder,
       capacityLabel: data.capacityLabel,
       availabilityLabel: data.availabilityLabel,
       featured: data.featured,
       highlights: data.highlights,
       amenities: data.amenities,
-      publicImages:
-        data.publicImages.length > 0
-          ? data.publicImages
-          : ["/project-photos/turnkey/WhatsApp Image 2026-09-24 at 8.26.16 PM.jpeg"],
       status: "DRAFT",
+      statusChangedAt: now,
+      lastUpdatedAt: now,
+      publicMedia: {
+        create: imagesToCreate.map((key, idx) => ({
+          propertyId: property.id,
+          kind: "LISTING_PHOTO",
+          storageKey: key,
+          sortOrder: idx,
+        })),
+      },
       ...(data.vertical === "VIRTUAL_ADDRESS" && data.virtualAddressService
         ? {
             virtualAddressService: {
               create: {
+                propertyId: property.id,
                 ...data.virtualAddressService,
-                isPlaceholder: data.isPlaceholder,
-                providerConfirmedAt:
-                  data.virtualAddressService.mailingAddressConfirmedByProvider ||
-                  data.virtualAddressService.registeredOfficeConfirmedByProvider ||
-                  data.virtualAddressService.gstConfirmedByProvider
-                    ? new Date()
-                    : null,
-                providerConfirmedBy: auth.admin.email,
+                mailingConfirmedBy: data.virtualAddressService.mailingConfirmed
+                  ? auth.admin.email
+                  : null,
+                mailingConfirmedAt: data.virtualAddressService.mailingConfirmed ? now : null,
+                registeredOfficeConfirmedBy: data.virtualAddressService.registeredOfficeConfirmed
+                  ? auth.admin.email
+                  : null,
+                registeredOfficeConfirmedAt: data.virtualAddressService.registeredOfficeConfirmed
+                  ? now
+                  : null,
+                gstUseConfirmedBy: data.virtualAddressService.gstUseConfirmed
+                  ? auth.admin.email
+                  : null,
+                gstUseConfirmedAt: data.virtualAddressService.gstUseConfirmed ? now : null,
               },
             },
           }
@@ -159,6 +204,7 @@ export async function POST(request: Request) {
       city: { select: { id: true, slug: true, name: true } },
       partner: { select: { id: true, code: true, organizationName: true } },
       virtualAddressService: true,
+      publicMedia: true,
     },
   });
 

@@ -25,15 +25,23 @@ export async function GET() {
     prisma.payment.groupBy({ by: ["status"], _count: true }),
     prisma.payment.aggregate({
       where: { status: { in: ["PAID", "MANUALLY_VERIFIED"] } },
-      _sum: { amountPaisa: true },
+      _sum: { amount: true },
     }),
     Promise.all([
       prisma.city.count({ where: { isPlaceholder: true } }),
       prisma.packagePlan.count({ where: { isPlaceholder: true } }),
       prisma.commissionRule.count({ where: { isPlaceholder: true } }),
-      prisma.workspaceListing.count({ where: { isPlaceholder: true } }),
+      prisma.workspaceListing.count({ where: { baseRate: null } }),
       prisma.legalDocument.count({ where: { isPlaceholder: true } }),
-      prisma.virtualAddressService.count({ where: { isPlaceholder: true } }),
+      prisma.virtualAddressService.count({
+        where: {
+          OR: [
+            { mailingAvailable: true, mailingConfirmed: false },
+            { registeredOfficeAvailable: true, registeredOfficeConfirmed: false },
+            { gstUseAvailable: true, gstUseConfirmed: false },
+          ],
+        },
+      }),
     ]),
     prisma.auditLog.findMany({
       orderBy: { createdAt: "desc" },
@@ -52,7 +60,9 @@ export async function GET() {
       enquiries: toMap(enquiryCounts),
       bookings: toMap(bookingCounts),
       payments: toMap(paymentCounts),
-      verifiedRevenuePaisa: verifiedPaymentsSum._sum.amountPaisa ?? 0,
+      verifiedRevenueInr: verifiedPaymentsSum._sum.amount
+        ? Number(verifiedPaymentsSum._sum.amount).toFixed(2)
+        : "0.00",
     },
     placeholdersPendingBusinessSignOff: {
       cities: placeholderCounts[0],

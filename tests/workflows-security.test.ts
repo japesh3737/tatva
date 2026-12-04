@@ -111,16 +111,20 @@ describe("Private Upload Validation & Malware Scanning", () => {
 
 describe("Commission Rule Calculation & CSV Neutralization", () => {
   it("computes percentage commission and stores immutable rule snapshot", () => {
-    const res = computeCommissionFromRule(100_000, {
+    const res = computeCommissionFromRule("1000.00", {
       id: "rule-1",
       name: "Standard 15%",
       vertical: null,
+      partnerId: null,
       packageTier: "STANDARD",
+      packagePlanId: null,
       cityId: null,
+      transactionType: null,
+      basis: "GROSS",
       rateType: "PERCENTAGE",
-      rateBasisPoints: 1500,
-      flatAmountPaisa: null,
-      minCommissionPaisa: null,
+      value: "15.0000" as unknown as import("@prisma/client").Prisma.Decimal,
+      currency: "INR",
+      minCommission: null,
       priority: 10,
       isActive: true,
       isPlaceholder: false,
@@ -130,8 +134,8 @@ describe("Commission Rule Calculation & CSV Neutralization", () => {
       createdAt: new Date(),
       updatedAt: new Date(),
     });
-    assert.equal(res.commissionAmountPaisa, 15_000);
-    assert.equal(res.netPartnerAmountPaisa, 85_000);
+    assert.equal(res.commissionAmount, "150.00");
+    assert.equal(res.netPartnerAmount, "850.00");
     assert.equal(res.appliedRuleSnapshot.ruleName, "Standard 15%");
   });
 

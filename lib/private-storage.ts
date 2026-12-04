@@ -8,7 +8,13 @@ import {
   S3Client,
 } from "@aws-sdk/client-s3";
 import { getSignedUrl } from "@aws-sdk/s3-request-presigner";
-import type { FileCategory, ScanStatus, StorageDriver } from "@prisma/client";
+import type { ScanStatus, StorageDriver } from "@prisma/client";
+
+export type UploadValidationCategory =
+  | "PARTNER_DOCUMENT"
+  | "PARTNER_PHOTO"
+  | "COMPLIANCE_PACK"
+  | "PROPERTY_MEDIA";
 
 // =============================================================================
 // VALIDATION RULES (File Type, Size, Count, Magic-Byte Verification)
@@ -63,7 +69,7 @@ export function validateUploadFile(
   fileName: string,
   declaredMime: string,
   buffer: Buffer,
-  category: FileCategory
+  category: UploadValidationCategory
 ): { ok: true; verifiedMime: string; safeName: string } | { ok: false; error: string } {
   const safeName = path
     .basename(fileName || "upload")

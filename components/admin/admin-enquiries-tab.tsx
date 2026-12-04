@@ -16,7 +16,7 @@ interface EnquiryRow {
   id: string;
   referenceId: string;
   vertical: string;
-  source: string;
+  sourcePage: string;
   fullName: string;
   email: string;
   phone: string;
@@ -27,7 +27,7 @@ interface EnquiryRow {
   internalNotes: string | null;
   emailDelivered: boolean;
   createdAt: string;
-  candidateListings: Array<{
+  candidateProperties: Array<{
     listing: { id: string; slug: string; title: string; microMarket: string };
   }>;
 }
@@ -42,7 +42,7 @@ interface BookingRow {
   companyName: string | null;
   requestedDate: string | null;
   durationLabel: string | null;
-  quotedAmountPaisa: number | null;
+  quotedAmount: string | null;
   status: string;
   internalNotes: string | null;
   spaceListing: { id: string; title: string } | null;
@@ -274,7 +274,7 @@ export function AdminEnquiriesTab() {
                   <span className="font-mono text-[10px] uppercase text-[#C59B6D]">
                     Candidate Listings:
                   </span>
-                  {e.candidateListings.map((cl) => (
+                  {(e.candidateProperties || []).map((cl) => (
                     <span
                       key={cl.listing.id}
                       className="px-2 py-0.5 bg-[#4A0A00] border border-[#F6EAD8]/20 text-[11px] inline-flex items-center gap-2"
