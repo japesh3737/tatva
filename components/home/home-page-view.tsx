@@ -1,6 +1,7 @@
 "use client";
 
 import React from "react";
+import Image from "next/image";
 import Link from "next/link";
 import { ArrowRight, ArrowUpRight, Building2, MapPin } from "lucide-react";
 import { TatvaShowcase } from "@/components/ui/tatva-showcase";
@@ -151,11 +152,12 @@ export function HomePageView({
                     href={v.route}
                     className="block relative aspect-[16/10] bg-[#4A0A00] overflow-hidden"
                   >
-                    <img
+                    <Image
                       src={v.heroImage}
                       alt={v.title}
-                      loading="lazy"
-                      className="w-full h-full object-cover transition-transform duration-500 group-hover:scale-105"
+                      fill
+                      sizes="(max-width: 768px) 100vw, (max-width: 1200px) 50vw, 25vw"
+                      className="object-cover transition-transform duration-500 group-hover:scale-105"
                     />
                     <div className="absolute inset-0 bg-gradient-to-t from-[#320700]/85 via-transparent to-transparent" />
                     <span className="absolute top-3 left-3 px-2.5 py-1 bg-[#320700]/90 border border-[#C59B6D]/40 text-[10px] font-mono text-[#C59B6D]">

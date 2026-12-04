@@ -118,8 +118,9 @@ export function TatvaShowcase({
     }
     if (Math.abs(v.currentTime - clamped) > 0.02) {
       isDoorSeekingRef.current = true;
-      if ("fastSeek" in v && typeof (v as any).fastSeek === "function") {
-        (v as any).fastSeek(clamped);
+      const fastSeek = (v as HTMLVideoElement & { fastSeek?: (t: number) => void }).fastSeek;
+      if (typeof fastSeek === "function") {
+        fastSeek.call(v, clamped);
       } else {
         v.currentTime = clamped;
       }
@@ -138,8 +139,9 @@ export function TatvaShowcase({
     }
     if (Math.abs(v.currentTime - clamped) > 0.03) {
       isInteriorSeekingRef.current = true;
-      if ("fastSeek" in v && typeof (v as any).fastSeek === "function") {
-        (v as any).fastSeek(clamped);
+      const fastSeek = (v as HTMLVideoElement & { fastSeek?: (t: number) => void }).fastSeek;
+      if (typeof fastSeek === "function") {
+        fastSeek.call(v, clamped);
       } else {
         v.currentTime = clamped;
       }
@@ -159,21 +161,6 @@ export function TatvaShowcase({
     gl.texImage2D(gl.TEXTURE_2D, 0, gl.RGBA, gl.RGBA, gl.UNSIGNED_BYTE, v);
     gl.drawArrays(gl.TRIANGLES, 0, 6);
     lastRenderedDoorTimeRef.current = v.currentTime;
-  }, []);
-
-  // Toggle play/pause for interior walkthrough
-  const togglePlay = useCallback(() => {
-    const v = interiorVideoRef.current;
-    if (!v) return;
-
-    if (v.paused) {
-      isPlayingRef.current = true;
-      wakeLoopRef.current();
-      v.play().catch(() => {});
-    } else {
-      v.pause();
-      isPlayingRef.current = false;
-    }
   }, []);
 
   // Skip directly to studio section

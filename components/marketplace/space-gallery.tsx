@@ -1,6 +1,7 @@
 "use client";
 
 import React, { useState } from "react";
+import Image from "next/image";
 import { ChevronLeft, ChevronRight } from "lucide-react";
 
 export function SpaceGallery({
@@ -18,10 +19,12 @@ export function SpaceGallery({
   return (
     <div className="space-y-4">
       <div className="relative aspect-[16/10] bg-[#320700] border border-[#F6EAD8]/20 overflow-hidden shadow-2xl">
-        <img
+        <Image
           src={images[active] || images[0]}
           alt={`${title} photo ${active + 1}`}
-          className="w-full h-full object-cover"
+          fill
+          sizes="(max-width: 1024px) 100vw, 58vw"
+          className="object-cover"
         />
 
         {images.length > 1 && (
@@ -56,17 +59,18 @@ export function SpaceGallery({
               key={idx}
               type="button"
               onClick={() => setActive(idx)}
-              className={`aspect-[16/10] overflow-hidden border transition-all cursor-pointer ${
+              className={`relative aspect-[16/10] overflow-hidden border transition-all cursor-pointer ${
                 idx === active
                   ? "border-[#C59B6D] ring-1 ring-[#C59B6D]"
                   : "border-[#F6EAD8]/15 opacity-65 hover:opacity-100"
               }`}
             >
-              <img
+              <Image
                 src={src}
                 alt={`${title} thumbnail ${idx + 1}`}
-                loading="lazy"
-                className="w-full h-full object-cover"
+                fill
+                sizes="(max-width: 640px) 33vw, 15vw"
+                className="object-cover"
               />
             </button>
           ))}

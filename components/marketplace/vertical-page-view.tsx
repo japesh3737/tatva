@@ -1,6 +1,7 @@
 "use client";
 
 import React, { useEffect, useMemo, useState } from "react";
+import Image from "next/image";
 import Link from "next/link";
 import { Search, Check, MapPin, ArrowRight, ShieldCheck } from "lucide-react";
 import { CityDefinition, SpaceListing, VerticalDefinition } from "@/lib/spaces";
@@ -96,10 +97,12 @@ export function VerticalPageView({
 
           <div className="lg:col-span-5">
             <div className="relative aspect-[4/3] bg-[#320700] border border-[#C59B6D]/40 overflow-hidden shadow-2xl">
-              <img
+              <Image
                 src={vertical.heroImage}
                 alt={vertical.title}
-                className="w-full h-full object-cover"
+                fill
+                sizes="(max-width: 1024px) 100vw, 42vw"
+                className="object-cover"
               />
               <div className="absolute inset-0 bg-gradient-to-t from-[#320700]/75 via-transparent to-transparent" />
               <div className="absolute bottom-4 left-4 right-4 flex items-center justify-between text-[10px] font-mono uppercase tracking-widest text-[#C59B6D]">

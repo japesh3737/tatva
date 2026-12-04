@@ -1,4 +1,5 @@
 import React from "react";
+import Image from "next/image";
 import Link from "next/link";
 import { MapPin, ArrowUpRight, Check } from "lucide-react";
 import { SpaceListing, getVerticalBySlug } from "@/lib/spaces";
@@ -16,11 +17,12 @@ export function SpaceCard({ space }: { space: SpaceListing }) {
           href={`/spaces/${space.slug}`}
           className="block relative aspect-[16/10] bg-[#320700] overflow-hidden"
         >
-          <img
+          <Image
             src={space.images[0] || "/project-photos/turnkey/WhatsApp Image 2026-09-24 at 8.26.16 PM.jpeg"}
             alt={space.name}
-            loading="lazy"
-            className="w-full h-full object-cover transition-transform duration-500 group-hover:scale-105"
+            fill
+            sizes="(max-width: 768px) 100vw, (max-width: 1200px) 50vw, 33vw"
+            className="object-cover transition-transform duration-500 group-hover:scale-105"
           />
           <div className="absolute inset-0 bg-gradient-to-t from-[#320700]/80 via-transparent to-black/20" />
 

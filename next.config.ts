@@ -1,6 +1,9 @@
 import type { NextConfig } from "next";
 
 const nextConfig: NextConfig = {
+  images: {
+    remotePatterns: [{ protocol: "https", hostname: "**" }],
+  },
   async headers() {
     return ["/entrance-frames/:path*", "/room-stream-v2/:path*", "/room-hd-frames/:path*", "/showcase-frames/:path*", "/project-photos/:path*", "/entrance-poster.webp"].map((source) => ({
       source,

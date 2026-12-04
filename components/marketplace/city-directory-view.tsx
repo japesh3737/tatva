@@ -1,6 +1,7 @@
 "use client";
 
 import React, { useEffect, useMemo, useState } from "react";
+import Image from "next/image";
 import Link from "next/link";
 import { ArrowLeft, MapPin } from "lucide-react";
 import {
@@ -84,11 +85,13 @@ export function CityDirectoryView({
           </div>
 
           <div className="lg:col-span-5">
-            <div className="aspect-[16/10] bg-[#320700] border border-[#C59B6D]/40 overflow-hidden shadow-2xl">
-              <img
+            <div className="relative aspect-[16/10] bg-[#320700] border border-[#C59B6D]/40 overflow-hidden shadow-2xl">
+              <Image
                 src={city.heroImage}
                 alt={`Workspaces in ${city.name}`}
-                className="w-full h-full object-cover"
+                fill
+                sizes="(max-width: 1024px) 100vw, 42vw"
+                className="object-cover"
               />
             </div>
           </div>

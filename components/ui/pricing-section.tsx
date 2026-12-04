@@ -1,6 +1,7 @@
 "use client";
 
-import React, { useState, useEffect, useRef } from "react";
+import React, { useState, useEffect, useRef, useCallback } from "react";
+import Image from "next/image";
 import Link from "next/link";
 import { TurnstileWidget } from "@/components/forms/turnstile-widget";
 import { trackTatvaEvent } from "@/lib/analytics";
@@ -51,29 +52,35 @@ export function PricingSection() {
   });
 
   // Continuous Navigation across all package images
-  const navigateNext = (e?: React.MouseEvent) => {
-    if (e) e.stopPropagation();
-    if (imageIndex < activeImages.length - 1) {
-      setImageIndex((prev) => prev + 1);
-    } else {
-      const nextPkgIndex = (activeIndex + 1) % PRICING_PACKAGES.length;
-      setActiveIndex(nextPkgIndex);
-      setImageIndex(0);
-    }
-  };
+  const navigateNext = useCallback(
+    (e?: React.MouseEvent) => {
+      if (e) e.stopPropagation();
+      if (imageIndex < activeImages.length - 1) {
+        setImageIndex((prev) => prev + 1);
+      } else {
+        const nextPkgIndex = (activeIndex + 1) % PRICING_PACKAGES.length;
+        setActiveIndex(nextPkgIndex);
+        setImageIndex(0);
+      }
+    },
+    [activeIndex, imageIndex, activeImages.length]
+  );
 
-  const navigatePrev = (e?: React.MouseEvent) => {
-    if (e) e.stopPropagation();
-    if (imageIndex > 0) {
-      setImageIndex((prev) => prev - 1);
-    } else {
-      const prevPkgIndex =
-        (activeIndex - 1 + PRICING_PACKAGES.length) % PRICING_PACKAGES.length;
-      const prevPkgImages = PRICING_PACKAGES[prevPkgIndex].images;
-      setActiveIndex(prevPkgIndex);
-      setImageIndex(prevPkgImages.length - 1);
-    }
-  };
+  const navigatePrev = useCallback(
+    (e?: React.MouseEvent) => {
+      if (e) e.stopPropagation();
+      if (imageIndex > 0) {
+        setImageIndex((prev) => prev - 1);
+      } else {
+        const prevPkgIndex =
+          (activeIndex - 1 + PRICING_PACKAGES.length) % PRICING_PACKAGES.length;
+        const prevPkgImages = PRICING_PACKAGES[prevPkgIndex].images;
+        setActiveIndex(prevPkgIndex);
+        setImageIndex(prevPkgImages.length - 1);
+      }
+    },
+    [activeIndex, imageIndex]
+  );
 
   const handleSelectPackage = (idx: number) => {
     setActiveIndex(idx);
@@ -96,7 +103,7 @@ export function PricingSection() {
 
     window.addEventListener("keydown", handleKeyDown);
     return () => window.removeEventListener("keydown", handleKeyDown);
-  }, [isRequestMode, activeIndex, imageIndex, activeImages.length]);
+  }, [isRequestMode, navigateNext, navigatePrev]);
 
   const handlePrevPackage = (e?: React.MouseEvent) => {
     e?.stopPropagation();
@@ -294,15 +301,12 @@ export function PricingSection() {
                           : "opacity-0 scale-105 z-0 pointer-events-none"
                       }`}
                     >
-                      <img
-                        loading="lazy"
-                        decoding="async"
-                        width={800}
-                        height={600}
+                      <Image
+                        fill
+                        sizes="(max-width: 1024px) 100vw, 50vw"
                         src={imgObj.src}
                         alt={imgObj.alt}
-                        className="w-full h-full object-cover object-center"
-                        style={{ aspectRatio: "16/10" }}
+                        className="object-cover object-center"
                       />
                       <div className="absolute inset-0 bg-gradient-to-t from-[#4A0A00] via-[#4A0A00]/20 to-transparent" />
                     </div>
