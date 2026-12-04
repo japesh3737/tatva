@@ -1,6 +1,13 @@
 import type { NextConfig } from "next";
 
 const nextConfig: NextConfig = {
+  serverExternalPackages: [
+    "ws",
+    "bufferutil",
+    "utf-8-validate",
+    "@neondatabase/serverless",
+    "@prisma/adapter-neon",
+  ],
   images: {
     remotePatterns: [{ protocol: "https", hostname: "**" }],
   },

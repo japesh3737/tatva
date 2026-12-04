@@ -4,7 +4,9 @@ import { cookies } from "next/headers";
 import type { AdminRole } from "@prisma/client";
 import { prisma } from "@/lib/db";
 
-export const ADMIN_SESSION_COOKIE = "tatva_admin_session";
+import { ADMIN_SESSION_COOKIE } from "@/lib/auth-constants";
+
+export { ADMIN_SESSION_COOKIE };
 const SESSION_TTL_HOURS = 24;
 
 function getSessionSecret(): string {

@@ -1,4 +1,7 @@
-import { PrismaClient } from "@prisma/client";
+import { Prisma, PrismaClient } from "@prisma/client";
+import { PrismaNeon } from "@prisma/adapter-neon";
+import { neonConfig } from "@neondatabase/serverless";
+import ws from "ws";
 
 const TRANSIENT_DB_ERROR_PATTERNS = [
   "57P01",
@@ -11,6 +14,7 @@ const TRANSIENT_DB_ERROR_PATTERNS = [
   "Connection terminated",
   "Can't reach database server",
   "ECONNRESET",
+  "WebSocket",
 ];
 
 function getErrorText(err: unknown): string {
@@ -26,6 +30,16 @@ function getErrorText(err: unknown): string {
 export function isTransientDbConnectionError(err: unknown): boolean {
   const msg = getErrorText(err);
   return TRANSIENT_DB_ERROR_PATTERNS.some((pattern) => msg.includes(pattern));
+}
+
+function isNeonDatabaseUrl(rawUrl: string | undefined): boolean {
+  if (!rawUrl) return false;
+  try {
+    const url = new URL(rawUrl);
+    return url.hostname.endsWith(".neon.tech");
+  } catch {
+    return rawUrl.includes(".neon.tech");
+  }
 }
 
 function buildRuntimeDatabaseUrl(): string | undefined {
@@ -68,19 +82,53 @@ export async function withDbRetry<T>(fn: () => Promise<T>, retries = 1): Promise
 }
 
 function createBasePrismaClient() {
-  const runtimeUrl = buildRuntimeDatabaseUrl();
-  const client = new PrismaClient({
-    ...(runtimeUrl ? { datasources: { db: { url: runtimeUrl } } } : {}),
-    log:
-      process.env.NODE_ENV === "development"
-        ? ([
-            { level: "error", emit: "event" },
-            { level: "warn", emit: "stdout" },
-          ] as const)
-        : ([{ level: "error", emit: "event" }] as const),
-  });
+  const rawUrl = process.env.DATABASE_URL?.trim();
+  const logOptions: Prisma.LogDefinition[] =
+    process.env.NODE_ENV === "development"
+      ? [
+          { level: "error", emit: "event" },
+          { level: "warn", emit: "stdout" },
+        ]
+      : [{ level: "error", emit: "event" }];
 
-  client.$on("error", (event) => {
+  let client: PrismaClient<Prisma.PrismaClientOptions, "error">;
+
+  if (rawUrl && isNeonDatabaseUrl(rawUrl)) {
+    // Use Neon's serverless WebSocket driver instead of Prisma's Rust TCP pool so
+    // idle connections close within 10s (long before Neon suspends compute) and
+    // Rust engine `SqlState(E57P01)` background socket errors never occur.
+    if (typeof window === "undefined") {
+      neonConfig.webSocketConstructor = ws;
+    }
+    const adapter = new PrismaNeon(
+      {
+        connectionString: rawUrl,
+        max: 5,
+        idleTimeoutMillis: 10_000,
+        connectionTimeoutMillis: 15_000,
+      },
+      {
+        onPoolError: (err) => {
+          if (isTransientDbConnectionError(err)) {
+            return;
+          }
+          console.error("[db] Neon pool error:", err.message);
+        },
+      }
+    );
+    client = new PrismaClient({
+      adapter,
+      log: logOptions,
+    });
+  } else {
+    const runtimeUrl = buildRuntimeDatabaseUrl();
+    client = new PrismaClient({
+      ...(runtimeUrl ? { datasources: { db: { url: runtimeUrl } } } : {}),
+      log: logOptions,
+    });
+  }
+
+  client.$on("error", (event: Prisma.LogEvent) => {
     if (isTransientDbConnectionError(event.message)) {
       console.warn(
         "[db] PostgreSQL idle connection closed by host; Prisma will reconnect automatically on next query."
