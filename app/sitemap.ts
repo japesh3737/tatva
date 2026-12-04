@@ -4,21 +4,21 @@ import { getActiveCities, getPublishedSpaces } from "@/lib/marketplace-queries";
 export const dynamic = "force-dynamic";
 
 export default async function sitemap(): Promise<MetadataRoute.Sitemap> {
-  const baseUrl = (process.env.NEXT_PUBLIC_SITE_URL || "https://tatvadesign.in").replace(/\/$/, "");
+  const baseUrl = "https://tatva-workspaces.vercel.app";
   const now = new Date();
 
   const staticPaths = [
-    "/",
-    "/gallery",
-    "/blog",
-    "/contact",
+    "",
     "/virtual-addresses",
     "/coworking-spaces",
     "/meeting-rooms",
     "/private-offices",
     "/cities",
-    "/enquire",
+    "/gallery",
+    "/blog",
     "/list-your-space",
+    "/enquire",
+    "/contact",
     "/legal/privacy-policy",
     "/legal/terms-of-use",
     "/legal/partner-agreement",
@@ -34,8 +34,8 @@ export default async function sitemap(): Promise<MetadataRoute.Sitemap> {
     ...staticPaths.map((p) => ({
       url: `${baseUrl}${p}`,
       lastModified: now,
-      changeFrequency: p === "/" ? ("daily" as const) : ("weekly" as const),
-      priority: p === "/" ? 1 : 0.8,
+      changeFrequency: p === "" ? ("daily" as const) : ("weekly" as const),
+      priority: p === "" ? 1 : 0.8,
     })),
     ...cities.map((c) => ({
       url: `${baseUrl}/cities/${c.slug}`,

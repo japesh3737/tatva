@@ -22,7 +22,7 @@ export default async function HomePage() {
     "@context": "https://schema.org",
     "@type": "Organization",
     name: "Tatva Workspaces & Interior Architecture",
-    url: process.env.NEXT_PUBLIC_SITE_URL || "https://tatvadesign.in",
+    url: process.env.NEXT_PUBLIC_SITE_URL || "https://tatva-workspaces.vercel.app",
     contactPoint: {
       "@type": "ContactPoint",
       contactType: "customer service",
