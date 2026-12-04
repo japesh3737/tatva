@@ -589,7 +589,7 @@ export function PartnerApplicationForm({
       <button
         type="submit"
         disabled={isSubmitting}
-        className="w-full py-4 px-6 bg-[#C59B6D] text-[#320700] hover:bg-[#F6EAD8] disabled:opacity-70 disabled:cursor-not-allowed uppercase tracking-[0.25em] text-xs font-semibold transition-all duration-300 shadow-md cursor-pointer inline-flex items-center justify-center gap-2"
+        className="w-full py-4 px-6 bg-[#C59B6D] text-[#320700] hover:bg-[#F6EAD8] disabled:opacity-70 disabled:cursor-not-allowed uppercase tracking-[0.25em] text-xs font-semibold transition-[color,background-color,border-color,box-shadow,transform] duration-300 shadow-md cursor-pointer inline-flex items-center justify-center gap-2"
       >
         <span>{isSubmitting ? "Submitting Application..." : "Submit Partner Application"}</span>
         <ArrowRight className="w-4 h-4" />
