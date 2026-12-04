@@ -16,11 +16,27 @@ export type CitySlug =
   | "pune"
   | "chennai";
 
+export interface VirtualAddressCapabilities {
+  mailingAddressAvailable: boolean;
+  mailingAddressConfirmedByProvider: boolean;
+  mailingNotes?: string;
+  registeredOfficeAvailable: boolean;
+  registeredOfficeConfirmedByProvider: boolean;
+  registeredOfficeNotes?: string;
+  gstRegistrationAvailable: boolean;
+  gstConfirmedByProvider: boolean;
+  gstNotes?: string;
+  mailForwardingIncluded?: boolean;
+  scanAlertsIncluded?: boolean;
+  nocRentAgreementIncluded?: boolean;
+  utilityBillIncluded?: boolean;
+}
+
 export interface SpaceListing {
   slug: string;
   name: string;
   vertical: VerticalSlug;
-  city: CitySlug;
+  city: CitySlug | string;
   cityName: string;
   microMarket: string;
   addressLine: string;
@@ -29,10 +45,13 @@ export interface SpaceListing {
   capacityLabel: string;
   availabilityLabel: string;
   featured: boolean;
+  isPlaceholder?: boolean;
+  isPricePlaceholder?: boolean;
   highlights: string[];
   amenities: string[];
   specs: Record<string, string>;
   images: string[];
+  virtualAddressCapabilities?: VirtualAddressCapabilities;
 }
 
 export interface VerticalDefinition {
@@ -51,13 +70,15 @@ export interface VerticalDefinition {
 }
 
 export interface CityDefinition {
-  slug: CitySlug;
+  slug: CitySlug | string;
   name: string;
   regionLabel: string;
   tagline: string;
   description: string;
   microMarkets: string[];
   heroImage: string;
+  isPlaceholder?: boolean;
+  isLaunchCity?: boolean;
 }
 
 export const VERTICALS: VerticalDefinition[] = [
@@ -69,29 +90,29 @@ export const VERTICALS: VerticalDefinition[] = [
     title: "Virtual Addresses",
     hindiTitle: "आभासी व्यापार पता",
     shortTitle: "Virtual Addresses",
-    tagline: "Credible Commercial Addresses for Registration & Mail",
+    tagline: "Separate Provider-Confirmed Commercial Address Options",
     description:
-      "Establish a verified business presence in India's prime commercial districts without leasing physical square footage. Ideal for GST registration, MCA/ROC filings, and structured mail handling.",
+      "Establish a business presence across commercial districts without leasing physical square footage. Mailing address, MCA/ROC registered-office use, and GST registration use are offered as separate, provider-confirmed items subject to KYC and property verification.",
     idealFor: [
-      "Startups & Founders incorporating a Private Limited or LLP",
-      "Expanding brands requiring multi-state GST / APOB registrations",
-      "Remote-first teams & consultants seeking a prestigious pin code",
+      "Teams needing a commercial Mailing Address for business correspondence & couriers",
+      "Entities seeking provider-confirmed Registered-Office use (MCA / ROC)",
+      "Businesses requiring separate provider-confirmed GST / APOB documentation",
     ],
     keyFeatures: [
       {
-        title: "Compliance Documentation Pack",
+        title: "01. Mailing Address (Separate Item)",
         detail:
-          "Verified NOC, rent agreement, and utility bill documentation prepared following KYC verification.",
+          "Front-desk mail & courier receipt, digital alerts, and forwarding—available independently where confirmed by the space provider.",
       },
       {
-        title: "Mail & Courier Concierge",
+        title: "02. Registered-Office Use (Provider-Confirmed)",
         detail:
-          "Front-desk receipt, logging, digital scan notifications, and scheduled forwarding.",
+          "MCA / ROC registered-office eligibility is separately verified and confirmed per property before onboarding.",
       },
       {
-        title: "On-Demand Access",
+        title: "03. GST Registration Use (Provider-Confirmed)",
         detail:
-          "Send an enquiry whenever your team needs occasional boardroom or lounge hours at the same address.",
+          "GST / APOB compliance documentation (NOC, rent agreement, utility bill) is issued only for provider-confirmed addresses following KYC.",
       },
     ],
     heroImage: "/project-photos/turnkey/WhatsApp Image 2026-09-24 at 8.26.16 PM.jpeg",

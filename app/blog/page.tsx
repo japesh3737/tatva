@@ -36,6 +36,7 @@ export const metadata = {
   title: "Blog | Tatva Studio",
   description:
     "Ideas, inspiration, and perspectives on architecture and interior design from Tatva Studio.",
+  alternates: { canonical: "/blog" },
 };
 
 export default function BlogPage() {

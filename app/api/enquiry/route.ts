@@ -1,101 +1,230 @@
 import { NextResponse } from "next/server";
-import { EnquiryVertical, getVerticalLabel, getVerticalTag } from "@/lib/spaces";
-import { forwardToWeb3Forms, generateReferenceId } from "@/lib/submissions";
-
-const VALID_VERTICALS: EnquiryVertical[] = [
-  "virtual-addresses",
-  "coworking-spaces",
-  "meeting-rooms",
-  "private-offices",
-  "interior-design",
-];
+import { prisma, isDatabaseConfigured } from "@/lib/db";
+import { getVerticalLabel, getVerticalTag } from "@/lib/spaces";
+import { generateReferenceId, sendOperationalEmail } from "@/lib/notifications";
+import { checkRateLimit, getClientIp, hashIp, verifySpamProtection } from "@/lib/security";
+import { enquiryPayloadSchema, slugToVerticalEnum } from "@/lib/validation";
 
 export async function POST(request: Request) {
   try {
-    const body = await request.json();
-    const {
-      vertical,
-      fullName,
-      email,
-      phone,
-      companyName,
-      city,
-      microMarket,
-      spaceSlug,
-      spaceName,
-      verticalDetails,
-      notes,
-    } = body ?? {};
-
-    if (!vertical || !VALID_VERTICALS.includes(vertical)) {
-      return NextResponse.json(
-        { success: false, message: "Please select a valid space vertical." },
-        { status: 400 }
-      );
-    }
-
-    if (
-      typeof fullName !== "string" ||
-      !fullName.trim() ||
-      typeof email !== "string" ||
-      !email.includes("@") ||
-      typeof phone !== "string" ||
-      !phone.trim()
-    ) {
+    if (!isDatabaseConfigured()) {
       return NextResponse.json(
         {
           success: false,
-          message: "Full name, valid email, and phone number are required.",
+          message: "Database is not configured. Cannot accept submissions without durable storage.",
+        },
+        { status: 503 }
+      );
+    }
+
+    const ip = getClientIp(request);
+    const ipHash = hashIp(ip);
+
+    const rate = checkRateLimit(`enquiry:${ipHash}`, 10, 10 * 60 * 1000);
+    if (!rate.allowed) {
+      return NextResponse.json(
+        {
+          success: false,
+          message: `Too many requests. Please wait ${rate.retryAfterSeconds} seconds before trying again.`,
+        },
+        {
+          status: 429,
+          headers: { "Retry-After": String(rate.retryAfterSeconds) },
+        }
+      );
+    }
+
+    const rawBody = await request.json();
+    const parsed = enquiryPayloadSchema.safeParse(rawBody);
+    if (!parsed.success) {
+      const firstError = parsed.error.issues[0]?.message || "Invalid enquiry submission.";
+      return NextResponse.json({ success: false, message: firstError }, { status: 400 });
+    }
+
+    const data = parsed.data;
+
+    const spam = await verifySpamProtection({
+      honeypot: data.honeypot,
+      formLoadedAt: data.formLoadedAt,
+      turnstileToken: data.turnstileToken,
+      remoteIp: ip,
+    });
+    if (!spam.ok) {
+      return NextResponse.json(
+        {
+          success: false,
+          message: "Spam or bot check failed. Please refresh and try again.",
         },
         { status: 400 }
       );
     }
 
-    const referenceId = generateReferenceId("ENQ");
-    const verticalTag = getVerticalTag(vertical);
-    const verticalLabel = getVerticalLabel(vertical);
+    const verticalEnum = slugToVerticalEnum(data.vertical);
+    const verticalTag = getVerticalTag(data.vertical);
+    const verticalLabel = getVerticalLabel(data.vertical);
 
-    const forwardResult = await forwardToWeb3Forms({
-      subject: `[${verticalTag}] New Enquiry (${referenceId}) - ${fullName.trim()}`,
-      "Reference ID": referenceId,
-      "Vertical Tag": verticalTag,
-      Vertical: verticalLabel,
-      "Full Name": fullName.trim(),
-      Email: email.trim(),
-      Phone: phone.trim(),
-      Company: companyName || "Not provided",
-      City: city || "Not specified",
-      "Micro-Market": microMarket || "Open",
-      "Space Slug": spaceSlug || "General vertical enquiry",
-      "Space Name": spaceName || "Open to curated recommendations",
-      ...(typeof verticalDetails === "object" && verticalDetails !== null
-        ? verticalDetails
-        : {}),
-      Notes: notes || "",
+    // Resolve optional City and Published SpaceListing relations
+    const [cityRow, listingRow, privacyDoc] = await Promise.all([
+      data.city
+        ? prisma.city.findUnique({ where: { slug: data.city }, select: { id: true, name: true } })
+        : null,
+      data.spaceSlug
+        ? prisma.workspaceListing.findUnique({
+            where: { slug: data.spaceSlug },
+            select: { id: true, title: true },
+          })
+        : null,
+      prisma.legalDocument.findUnique({
+        where: { slug: "privacy-policy" },
+        select: { version: true },
+      }),
+    ]);
+
+    const now = new Date();
+    const privacyVersion = privacyDoc?.version ?? "v1.0-placeholder";
+
+    if (data.intent === "booking_request") {
+      const referenceId = generateReferenceId("BKG");
+      const parsedDate =
+        data.requestedDate && !Number.isNaN(Date.parse(data.requestedDate))
+          ? new Date(data.requestedDate)
+          : null;
+
+      // 1. Save to PostgreSQL FIRST — never lose a booking request
+      const booking = await prisma.bookingRequest.create({
+        data: {
+          referenceId,
+          spaceListingId: listingRow?.id ?? null,
+          customerName: data.fullName,
+          customerEmail: data.email,
+          customerPhone: data.phone,
+          companyName: data.companyName || null,
+          vertical: verticalEnum,
+          requestedDate: parsedDate,
+          durationLabel: data.durationLabel || null,
+          seatsOrQuantity: data.seatsOrQuantity ?? null,
+          notes: data.notes || null,
+          consentAccepted: true,
+          consentTimestamp: now,
+          privacyPolicyVersion: privacyVersion,
+          status: "NEW",
+        },
+      });
+
+      // 2. Send notification email & record delivery status
+      const emailResult = await sendOperationalEmail({
+        routingKey: "BOOKING_REQUEST",
+        subject: `[BOOKING_REQUEST:${verticalTag}] (${referenceId}) - ${data.fullName}`,
+        replyTo: data.email,
+        fields: {
+          "Reference ID": referenceId,
+          "Record Type": "Booking Request",
+          Vertical: verticalLabel,
+          "Customer Name": data.fullName,
+          Email: data.email,
+          Phone: data.phone,
+          Company: data.companyName || "Not provided",
+          City: cityRow?.name || data.city || "Not specified",
+          Space: listingRow?.title || data.spaceName || "Open to curated recommendations",
+          "Requested Date": data.requestedDate || "Flexible",
+          Duration: data.durationLabel || "Not specified",
+          "Seats / Quantity": data.seatsOrQuantity ?? "Not specified",
+          ...data.verticalDetails,
+          Notes: data.notes || "",
+        },
+      });
+
+      await prisma.bookingRequest.update({
+        where: { id: booking.id },
+        data: {
+          emailDelivered: emailResult.delivered,
+          emailError: emailResult.error ?? null,
+        },
+      });
+
+      return NextResponse.json({
+        success: true,
+        recordType: "BOOKING_REQUEST",
+        referenceId,
+        verticalTag,
+        verticalLabel,
+        emailDelivered: emailResult.delivered,
+      });
+    }
+
+    // Standard Customer Enquiry
+    const referenceId = generateReferenceId("ENQ");
+
+    // 1. Save to PostgreSQL FIRST — never lose an enquiry
+    const enquiry = await prisma.enquiry.create({
+      data: {
+        referenceId,
+        vertical: verticalEnum,
+        source: data.spaceSlug ? "SPACE_DETAIL" : "ENQUIRY_FORM",
+        fullName: data.fullName,
+        email: data.email,
+        phone: data.phone,
+        companyName: data.companyName || null,
+        cityId: cityRow?.id ?? null,
+        citySlug: data.city || null,
+        microMarket: data.microMarket || null,
+        spaceListingId: listingRow?.id ?? null,
+        spaceSlug: data.spaceSlug || null,
+        spaceName: listingRow?.title || data.spaceName || null,
+        verticalDetails: data.verticalDetails as object,
+        notes: data.notes || null,
+        consentAccepted: true,
+        consentTimestamp: now,
+        privacyPolicyVersion: privacyVersion,
+        status: "NEW",
+        sourceIpHash: ipHash,
+      },
     });
 
-    if (forwardResult.reason === "upstream_error") {
-      return NextResponse.json(
-        {
-          success: false,
-          message:
-            forwardResult.message || "Unable to deliver enquiry notification.",
-        },
-        { status: 502 }
-      );
-    }
+    // 2. Send email notification & record outcome on the saved enquiry row
+    const emailResult = await sendOperationalEmail({
+      routingKey: verticalEnum,
+      subject: `[${verticalTag}] New Enquiry (${referenceId}) - ${data.fullName}`,
+      replyTo: data.email,
+      fields: {
+        "Reference ID": referenceId,
+        "Vertical Tag": verticalTag,
+        Vertical: verticalLabel,
+        "Full Name": data.fullName,
+        Email: data.email,
+        Phone: data.phone,
+        Company: data.companyName || "Not provided",
+        City: cityRow?.name || data.city || "Not specified",
+        "Micro-Market": data.microMarket || "Open",
+        "Space Slug": data.spaceSlug || "General vertical enquiry",
+        "Space Name": listingRow?.title || data.spaceName || "Open to curated recommendations",
+        ...data.verticalDetails,
+        Notes: data.notes || "",
+      },
+    });
+
+    await prisma.enquiry.update({
+      where: { id: enquiry.id },
+      data: {
+        emailDelivered: emailResult.delivered,
+        emailError: emailResult.error ?? null,
+        emailAttemptedAt: new Date(),
+      },
+    });
 
     return NextResponse.json({
       success: true,
+      recordType: "ENQUIRY",
       referenceId,
       verticalTag,
       verticalLabel,
-      deliveredExternally: forwardResult.delivered,
+      emailDelivered: emailResult.delivered,
     });
-  } catch {
+  } catch (err) {
+    console.error("Enquiry POST error:", err);
     return NextResponse.json(
-      { success: false, message: "Invalid enquiry request payload." },
-      { status: 400 }
+      { success: false, message: "Unable to process enquiry right now. Please try again." },
+      { status: 500 }
     );
   }
 }

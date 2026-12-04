@@ -6,14 +6,18 @@ import { SpaceListing, getVerticalBySlug } from "@/lib/spaces";
 export function SpaceCard({ space }: { space: SpaceListing }) {
   const vertical = getVerticalBySlug(space.vertical);
   const enquiryHref = `/enquire?vertical=${encodeURIComponent(space.vertical)}&city=${encodeURIComponent(space.city)}&space=${encodeURIComponent(space.slug)}`;
+  const va = space.virtualAddressCapabilities;
 
   return (
     <article className="group bg-[#4A0A00] border border-[#F6EAD8]/15 hover:border-[#C59B6D]/60 transition-all duration-300 flex flex-col justify-between shadow-xl overflow-hidden">
       <div>
         {/* Image */}
-        <Link href={`/spaces/${space.slug}`} className="block relative aspect-[16/10] bg-[#320700] overflow-hidden">
+        <Link
+          href={`/spaces/${space.slug}`}
+          className="block relative aspect-[16/10] bg-[#320700] overflow-hidden"
+        >
           <img
-            src={space.images[0]}
+            src={space.images[0] || "/project-photos/turnkey/WhatsApp Image 2026-09-24 at 8.26.16 PM.jpeg"}
             alt={space.name}
             loading="lazy"
             className="w-full h-full object-cover transition-transform duration-500 group-hover:scale-105"
@@ -24,6 +28,11 @@ export function SpaceCard({ space }: { space: SpaceListing }) {
             <span className="px-2.5 py-1 bg-[#320700]/90 border border-[#C59B6D]/45 text-[10px] font-mono uppercase tracking-widest text-[#C59B6D] backdrop-blur-sm">
               {vertical?.shortTitle ?? space.vertical}
             </span>
+            {space.isPlaceholder && (
+              <span className="px-2 py-1 bg-[#320700]/90 border border-[#F6EAD8]/25 text-[9px] font-mono uppercase tracking-wider text-[#F6EAD8]/80">
+                Sample Placeholder
+              </span>
+            )}
           </div>
 
           <div className="absolute bottom-3 left-3 right-3 flex items-center justify-between gap-2">
@@ -54,6 +63,44 @@ export function SpaceCard({ space }: { space: SpaceListing }) {
           <p className="text-xs sm:text-sm text-[#F6EAD8]/75 font-light leading-relaxed line-clamp-3">
             {space.summary}
           </p>
+
+          {va && (
+            <div className="p-3 bg-[#320700]/75 border border-[#C59B6D]/25 space-y-1.5 text-[11px]">
+              <div className="font-mono uppercase tracking-wider text-[#C59B6D] text-[10px]">
+                Separate Provider-Confirmed Items
+              </div>
+              <div className="flex items-center justify-between gap-2">
+                <span className="text-[#F6EAD8]/80">Mailing Address</span>
+                <span className="font-mono text-[10px] text-[#C59B6D]">
+                  {va.mailingAddressConfirmedByProvider
+                    ? "Confirmed"
+                    : va.mailingAddressAvailable
+                    ? "Pending Confirmation"
+                    : "Not Offered"}
+                </span>
+              </div>
+              <div className="flex items-center justify-between gap-2">
+                <span className="text-[#F6EAD8]/80">Registered-Office Use</span>
+                <span className="font-mono text-[10px] text-[#C59B6D]">
+                  {va.registeredOfficeConfirmedByProvider
+                    ? "Confirmed"
+                    : va.registeredOfficeAvailable
+                    ? "Pending Confirmation"
+                    : "Not Offered"}
+                </span>
+              </div>
+              <div className="flex items-center justify-between gap-2">
+                <span className="text-[#F6EAD8]/80">GST Registration Use</span>
+                <span className="font-mono text-[10px] text-[#C59B6D]">
+                  {va.gstConfirmedByProvider
+                    ? "Confirmed"
+                    : va.gstRegistrationAvailable
+                    ? "Pending Confirmation"
+                    : "Not Offered"}
+                </span>
+              </div>
+            </div>
+          )}
 
           <div className="pt-3 border-t border-[#F6EAD8]/10 space-y-2">
             <div className="text-[11px] font-mono uppercase tracking-wider text-[#F6EAD8]/85">

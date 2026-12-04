@@ -1,23 +1,32 @@
 import type { Metadata } from "next";
 import Link from "next/link";
 import { MapPin, ArrowUpRight } from "lucide-react";
-import { CITIES, VERTICALS, getSpacesByCity } from "@/lib/spaces";
+import { VERTICALS } from "@/lib/spaces";
+import { getActiveCities, getPublishedSpaces } from "@/lib/marketplace-queries";
 import { SiteHeader } from "@/components/site/site-header";
 import { SiteFooter } from "@/components/site/site-footer";
+
+export const dynamic = "force-dynamic";
 
 export const metadata: Metadata = {
   title: "City Directory | Tatva Workspaces",
   description:
-    "Explore curated virtual addresses, coworking spaces, meeting rooms, and private offices across Mumbai, Delhi NCR, Bengaluru, Hyderabad, Pune, and Chennai.",
+    "Explore curated virtual addresses, coworking spaces, meeting rooms, and private offices across India's commercial corridors.",
+  alternates: { canonical: "/cities" },
 };
 
-export default function CitiesDirectoryPage() {
+export default async function CitiesDirectoryPage() {
+  const [cities, allSpaces] = await Promise.all([
+    getActiveCities(),
+    getPublishedSpaces(),
+  ]);
+
   return (
     <div className="min-h-screen bg-[#4A0A00] text-[#F6EAD8] bg-tatva-grain flex flex-col">
       <SiteHeader />
 
       <section className="py-16 sm:py-24 px-6 sm:px-12 border-b border-[#F6EAD8]/15 bg-[#3B0700]/70">
-        <div className="max-w-7xl mx-auto text-center max-w-3xl space-y-4">
+        <div className="max-w-3xl mx-auto text-center space-y-4">
           <span className="inline-block text-[11px] font-mono uppercase tracking-[0.35em] text-[#C59B6D]">
             National Network • शहर निर्देशिका
           </span>
@@ -29,15 +38,15 @@ export default function CitiesDirectoryPage() {
           </h1>
           <div className="w-16 h-[1px] bg-[#C59B6D]/50 mx-auto" />
           <p className="text-sm sm:text-base text-[#F6EAD8]/80 font-light leading-relaxed">
-            Browse verified addresses, coworking floors, executive boardrooms, and private office suites across India&apos;s key commercial corridors.
+            Browse admin-approved addresses, coworking floors, executive boardrooms, and private office suites across India&apos;s key commercial corridors.
           </p>
         </div>
       </section>
 
       <section className="py-16 sm:py-20 px-6 sm:px-12 max-w-7xl mx-auto w-full flex-1">
         <div className="grid grid-cols-1 md:grid-cols-2 lg:grid-cols-3 gap-8">
-          {CITIES.map((city) => {
-            const citySpaces = getSpacesByCity(city.slug);
+          {cities.map((city) => {
+            const citySpaces = allSpaces.filter((s) => s.city === city.slug);
             const activeVerticals = VERTICALS.filter((v) =>
               citySpaces.some((s) => s.vertical === v.slug)
             );
@@ -55,6 +64,7 @@ export default function CitiesDirectoryPage() {
                     <img
                       src={city.heroImage}
                       alt={city.name}
+                      loading="lazy"
                       className="w-full h-full object-cover transition-transform duration-500 group-hover:scale-105"
                     />
                     <div className="absolute inset-0 bg-gradient-to-t from-[#320700]/90 via-transparent to-transparent" />

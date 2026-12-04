@@ -1,6 +1,6 @@
 "use client";
 
-import React, { useMemo, useState } from "react";
+import React, { useEffect, useMemo, useState } from "react";
 import Link from "next/link";
 import { ArrowLeft, MapPin } from "lucide-react";
 import {
@@ -13,15 +13,26 @@ import { SpaceCard } from "@/components/marketplace/space-card";
 import { EnquiryForm } from "@/components/forms/enquiry-form";
 import { SiteHeader } from "@/components/site/site-header";
 import { SiteFooter } from "@/components/site/site-footer";
+import { trackTatvaEvent } from "@/lib/analytics";
 
 export function CityDirectoryView({
   city,
   spaces,
+  cities,
 }: {
   city: CityDefinition;
   spaces: SpaceListing[];
+  cities: CityDefinition[];
 }) {
   const [selectedVertical, setSelectedVertical] = useState<VerticalSlug | "all">("all");
+
+  useEffect(() => {
+    trackTatvaEvent("city_view", {
+      city: city.slug,
+      cityName: city.name,
+      listingCount: spaces.length,
+    });
+  }, [city.slug, city.name, spaces.length]);
 
   const filtered = useMemo(() => {
     if (selectedVertical === "all") return spaces;
@@ -150,6 +161,8 @@ export function CityDirectoryView({
           <EnquiryForm
             defaultCity={city.slug}
             defaultVertical={selectedVertical === "all" ? "private-offices" : selectedVertical}
+            cities={cities}
+            spaces={spaces}
             heading={`Send Enquiry for ${city.name}`}
             subheading={`Looking for virtual addresses, coworking seats, meeting rooms, or private offices in ${city.name}? Tell us your micro-market and requirements.`}
           />

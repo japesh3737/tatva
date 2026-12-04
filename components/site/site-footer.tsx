@@ -130,8 +130,27 @@ export function SiteFooter() {
         </div>
 
         <div className="pt-8 flex flex-col sm:flex-row items-center justify-between gap-4">
-          <div className="text-[11px] tracking-widest text-[#F6EAD8]/55 uppercase text-center sm:text-left">
-            © {new Date().getFullYear()} TATVA • WORKSPACES &amp; INTERIOR ARCHITECTURE. ALL RIGHTS RESERVED.
+          <div className="space-y-2 text-center sm:text-left">
+            <div className="text-[11px] tracking-widest text-[#F6EAD8]/55 uppercase">
+              © {new Date().getFullYear()} TATVA • WORKSPACES &amp; INTERIOR ARCHITECTURE. ALL RIGHTS RESERVED.
+            </div>
+            <div className="flex flex-wrap items-center justify-center sm:justify-start gap-4 text-[11px] text-[#F6EAD8]/65">
+              <Link href="/legal/privacy-policy" className="hover:text-[#C59B6D] transition-colors">
+                Privacy Notice
+              </Link>
+              <Link href="/legal/terms-of-use" className="hover:text-[#C59B6D] transition-colors">
+                Terms of Use
+              </Link>
+              <Link href="/legal/partner-agreement" className="hover:text-[#C59B6D] transition-colors">
+                Partner Agreement
+              </Link>
+              <Link href="/legal/refund-policy" className="hover:text-[#C59B6D] transition-colors">
+                Refund Policy
+              </Link>
+              <Link href="/admin" className="hover:text-[#C59B6D] transition-colors font-mono">
+                Admin Operations
+              </Link>
+            </div>
           </div>
 
           <button

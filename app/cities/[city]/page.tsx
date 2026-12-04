@@ -1,11 +1,13 @@
 import type { Metadata } from "next";
 import { notFound } from "next/navigation";
-import { CITIES, getCityBySlug, getSpacesByCity } from "@/lib/spaces";
+import {
+  getActiveCities,
+  getActiveCityBySlug,
+  getPublishedSpaces,
+} from "@/lib/marketplace-queries";
 import { CityDirectoryView } from "@/components/marketplace/city-directory-view";
 
-export async function generateStaticParams() {
-  return CITIES.map((c) => ({ city: c.slug }));
-}
+export const dynamic = "force-dynamic";
 
 export async function generateMetadata({
   params,
@@ -13,13 +15,14 @@ export async function generateMetadata({
   params: Promise<{ city: string }>;
 }): Promise<Metadata> {
   const { city } = await params;
-  const cityObj = getCityBySlug(city);
+  const cityObj = await getActiveCityBySlug(city);
   if (!cityObj) {
     return { title: "City Not Found | Tatva Workspaces" };
   }
   return {
     title: `Workspaces in ${cityObj.name} | Tatva Workspaces`,
     description: cityObj.description,
+    alternates: { canonical: `/cities/${cityObj.slug}` },
   };
 }
 
@@ -29,11 +32,15 @@ export default async function CityDetailPage({
   params: Promise<{ city: string }>;
 }) {
   const { city } = await params;
-  const cityObj = getCityBySlug(city);
+  const [cityObj, allCities, spaces] = await Promise.all([
+    getActiveCityBySlug(city),
+    getActiveCities(),
+    getPublishedSpaces({ citySlug: city }),
+  ]);
+
   if (!cityObj) {
     notFound();
   }
 
-  const spaces = getSpacesByCity(cityObj.slug);
-  return <CityDirectoryView city={cityObj} spaces={spaces} />;
+  return <CityDirectoryView city={cityObj} spaces={spaces} cities={allCities} />;
 }

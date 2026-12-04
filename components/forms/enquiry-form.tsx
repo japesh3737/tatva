@@ -1,28 +1,37 @@
 "use client";
 
-import React, { useState } from "react";
+import React, { useEffect, useRef, useState } from "react";
+import Link from "next/link";
 import { CheckCircle2, Tag, Hash, ArrowRight } from "lucide-react";
 import {
   ALL_SPACES,
   CITIES,
+  CityDefinition,
   EnquiryVertical,
+  SpaceListing,
   VERTICALS,
   getVerticalLabel,
   getVerticalTag,
 } from "@/lib/spaces";
+import { TurnstileWidget } from "@/components/forms/turnstile-widget";
+import { trackTatvaEvent } from "@/lib/analytics";
 
 export interface EnquiryFormProps {
   defaultVertical?: EnquiryVertical;
   defaultCity?: string;
   defaultSpaceSlug?: string;
   defaultSpaceName?: string;
+  defaultIntent?: "enquiry" | "booking_request";
   lockVertical?: boolean;
   heading?: string;
   subheading?: string;
+  cities?: CityDefinition[];
+  spaces?: SpaceListing[];
 }
 
 interface SubmissionReceipt {
   referenceId: string;
+  recordType: "ENQUIRY" | "BOOKING_REQUEST";
   verticalTag: string;
   verticalLabel: string;
   city: string;
@@ -34,11 +43,15 @@ export function EnquiryForm({
   defaultCity = "",
   defaultSpaceSlug = "",
   defaultSpaceName = "",
+  defaultIntent = "enquiry",
   lockVertical = false,
-  heading = "Send an Enquiry",
+  heading = "Send Enquiry",
   subheading = "Fields adapt automatically to your selected vertical. Share your requirements and our team will respond with tailored availability and a custom quote.",
+  cities = CITIES,
+  spaces = ALL_SPACES,
 }: EnquiryFormProps) {
   const [vertical, setVertical] = useState<EnquiryVertical>(defaultVertical);
+  const [intent, setIntent] = useState<"enquiry" | "booking_request">(defaultIntent);
   const [fullName, setFullName] = useState("");
   const [email, setEmail] = useState("");
   const [phone, setPhone] = useState("");
@@ -48,8 +61,10 @@ export function EnquiryForm({
   const [spaceSlug, setSpaceSlug] = useState(defaultSpaceSlug);
   const [notes, setNotes] = useState("");
 
-  // Virtual Addresses fields
-  const [registrationPurpose, setRegistrationPurpose] = useState("GST + ROC Registration");
+  // Virtual Addresses — kept as SEPARATE provider-confirmed items
+  const [needMailingAddress, setNeedMailingAddress] = useState(true);
+  const [needRegisteredOffice, setNeedRegisteredOffice] = useState(false);
+  const [needGstRegistration, setNeedGstRegistration] = useState(false);
   const [entityType, setEntityType] = useState("Private Limited");
   const [virtualTenure, setVirtualTenure] = useState("12 Months");
 
@@ -77,27 +92,70 @@ export function EnquiryForm({
   const [approxSqFt, setApproxSqFt] = useState("");
   const [propertyTypology, setPropertyTypology] = useState("Commercial Workplace");
 
+  // Form safety & spam protection
+  const [consentAccepted, setConsentAccepted] = useState(false);
+  const [honeypot, setHoneypot] = useState("");
+  const [turnstileToken, setTurnstileToken] = useState("");
+  const formLoadedAtRef = useRef<number>(0);
+  const startedTrackedRef = useRef<boolean>(false);
+
+  useEffect(() => {
+    formLoadedAtRef.current = Date.now();
+  }, []);
+
   const [isSubmitting, setIsSubmitting] = useState(false);
   const [errorMsg, setErrorMsg] = useState("");
   const [receipt, setReceipt] = useState<SubmissionReceipt | null>(null);
 
-  const selectedSpaceObj =
-    ALL_SPACES.find((s) => s.slug === spaceSlug) || undefined;
+  const selectedSpaceObj = spaces.find((s) => s.slug === spaceSlug) || undefined;
   const resolvedSpaceName = selectedSpaceObj?.name || defaultSpaceName || undefined;
 
-  const matchingSpacesForVertical = ALL_SPACES.filter(
+  const matchingSpacesForVertical = spaces.filter(
     (s) => s.vertical === vertical && (!city || s.city === city)
   );
 
+  const trackStartOnce = () => {
+    if (!startedTrackedRef.current) {
+      startedTrackedRef.current = true;
+      trackTatvaEvent("enquiry_start", {
+        vertical,
+        city: city || "unspecified",
+        spaceSlug: spaceSlug || "general",
+      });
+    }
+  };
+
   const handleSubmit = async (e: React.FormEvent) => {
     e.preventDefault();
-    setIsSubmitting(true);
     setErrorMsg("");
 
-    const verticalDetails: Record<string, string> =
+    if (
+      vertical === "virtual-addresses" &&
+      !needMailingAddress &&
+      !needRegisteredOffice &&
+      !needGstRegistration
+    ) {
+      setErrorMsg(
+        "Please select at least one virtual address item (Mailing Address, Registered-Office Use, or GST Registration Use)."
+      );
+      return;
+    }
+
+    if (!consentAccepted) {
+      setErrorMsg("Please accept the Privacy Notice consent checkbox before submitting.");
+      return;
+    }
+
+    setIsSubmitting(true);
+
+    const verticalDetails: Record<string, unknown> =
       vertical === "virtual-addresses"
         ? {
-            registrationPurpose,
+            mailingAddressRequested: needMailingAddress,
+            registeredOfficeUseRequested: needRegisteredOffice,
+            gstRegistrationUseRequested: needGstRegistration,
+            providerConfirmationNotice:
+              "Mailing, registered-office, and GST use are separate provider-confirmed items.",
             entityType,
             preferredTenure: virtualTenure,
           }
@@ -138,6 +196,7 @@ export function EnquiryForm({
         },
         body: JSON.stringify({
           vertical,
+          intent,
           fullName,
           email,
           phone,
@@ -146,26 +205,67 @@ export function EnquiryForm({
           microMarket,
           spaceSlug: spaceSlug || undefined,
           spaceName: resolvedSpaceName,
+          requestedDate:
+            vertical === "meeting-rooms"
+              ? sessionDate || undefined
+              : vertical === "coworking-spaces"
+              ? moveInDate || undefined
+              : undefined,
+          durationLabel:
+            vertical === "meeting-rooms"
+              ? sessionDuration
+              : vertical === "virtual-addresses"
+              ? virtualTenure
+              : vertical === "private-offices"
+              ? officeTenure
+              : undefined,
+          seatsOrQuantity:
+            vertical === "coworking-spaces"
+              ? Number(coworkingSeats) || undefined
+              : vertical === "meeting-rooms"
+              ? Number(attendees) || undefined
+              : undefined,
           verticalDetails,
           notes,
+          consentAccepted,
+          honeypot,
+          formLoadedAt: formLoadedAtRef.current,
+          turnstileToken,
         }),
       });
 
       const data = await response.json();
       if (!response.ok || !data.success) {
-        setErrorMsg(data.message || "Unable to send enquiry. Please check your details.");
+        setErrorMsg(data.message || "Unable to send request. Please check your details.");
         return;
+      }
+
+      if (intent === "booking_request") {
+        trackTatvaEvent("booking_request", {
+          vertical,
+          city: city || "unspecified",
+          spaceSlug: spaceSlug || "general",
+          referenceId: data.referenceId,
+        });
+      } else {
+        trackTatvaEvent("enquiry_submit", {
+          vertical,
+          city: city || "unspecified",
+          spaceSlug: spaceSlug || "general",
+          referenceId: data.referenceId,
+        });
       }
 
       setReceipt({
         referenceId: data.referenceId,
+        recordType: data.recordType || "ENQUIRY",
         verticalTag: data.verticalTag,
         verticalLabel: getVerticalLabel(vertical),
-        city: CITIES.find((c) => c.slug === city)?.name || city || "Pan-India",
+        city: cities.find((c) => c.slug === city)?.name || city || "Pan-India",
         spaceName: resolvedSpaceName,
       });
     } catch {
-      setErrorMsg("Network error while sending enquiry. Please try again.");
+      setErrorMsg("Network error while submitting request. Please try again.");
     } finally {
       setIsSubmitting(false);
     }
@@ -180,16 +280,20 @@ export function EnquiryForm({
 
         <div className="space-y-2">
           <span className="text-[11px] font-mono uppercase tracking-[0.28em] text-[#C59B6D] block">
-            Enquiry Confirmed • धन्यवाद
+            {receipt.recordType === "BOOKING_REQUEST"
+              ? "Booking Request Confirmed • धन्यवाद"
+              : "Enquiry Confirmed • धन्यवाद"}
           </span>
           <h3
             className="text-2xl sm:text-3xl font-normal text-[#F6EAD8]"
             style={{ fontFamily: "Georgia, 'Times New Roman', serif" }}
           >
-            Your Enquiry Has Been Logged
+            {receipt.recordType === "BOOKING_REQUEST"
+              ? "Your Booking Request Has Been Saved"
+              : "Your Enquiry Has Been Saved"}
           </h3>
           <p className="text-sm text-[#F6EAD8]/80 font-light max-w-lg mx-auto leading-relaxed">
-            Our workspace concierge will review your brief and share availability and custom pricing options shortly.
+            Our concierge team has recorded your brief under the reference ID below and will confirm availability and custom pricing shortly.
           </p>
         </div>
 
@@ -236,8 +340,22 @@ export function EnquiryForm({
   return (
     <form
       onSubmit={handleSubmit}
+      onFocus={trackStartOnce}
       className="bg-[#4A0A00] border border-[#F6EAD8]/20 p-6 sm:p-10 shadow-2xl space-y-6"
     >
+      {/* Honeypot anti-spam field */}
+      <div className="hidden" aria-hidden="true">
+        <label htmlFor="tatva-enq-website">Leave empty</label>
+        <input
+          id="tatva-enq-website"
+          type="text"
+          tabIndex={-1}
+          autoComplete="off"
+          value={honeypot}
+          onChange={(e) => setHoneypot(e.target.value)}
+        />
+      </div>
+
       <div className="border-b border-[#F6EAD8]/15 pb-4 flex flex-col sm:flex-row sm:items-end justify-between gap-3">
         <div>
           <span className="text-[11px] font-mono uppercase tracking-[0.28em] text-[#C59B6D] block mb-1">
@@ -247,7 +365,7 @@ export function EnquiryForm({
             className="text-2xl sm:text-3xl font-normal text-[#F6EAD8]"
             style={{ fontFamily: "Georgia, 'Times New Roman', serif" }}
           >
-            {heading}
+            {intent === "booking_request" ? "Request Booking" : heading}
           </h3>
         </div>
         <span className="text-[10px] font-mono uppercase tracking-widest text-[#F6EAD8]/65">
@@ -259,11 +377,42 @@ export function EnquiryForm({
         {subheading}
       </p>
 
+      {/* Request Mode: Send Enquiry vs Request Booking */}
+      <div>
+        <span className="block text-[11px] uppercase tracking-[0.2em] text-[#F6EAD8]/75 mb-2">
+          Action Type
+        </span>
+        <div className="grid grid-cols-2 gap-2.5">
+          <button
+            type="button"
+            onClick={() => setIntent("enquiry")}
+            className={`py-2.5 px-3 text-xs uppercase tracking-[0.18em] border transition-colors cursor-pointer ${
+              intent === "enquiry"
+                ? "bg-[#C59B6D] text-[#320700] border-[#C59B6D] font-semibold"
+                : "bg-[#320700]/70 text-[#F6EAD8]/85 border-[#F6EAD8]/20 hover:border-[#C59B6D]/60"
+            }`}
+          >
+            Send Enquiry
+          </button>
+          <button
+            type="button"
+            onClick={() => setIntent("booking_request")}
+            className={`py-2.5 px-3 text-xs uppercase tracking-[0.18em] border transition-colors cursor-pointer ${
+              intent === "booking_request"
+                ? "bg-[#C59B6D] text-[#320700] border-[#C59B6D] font-semibold"
+                : "bg-[#320700]/70 text-[#F6EAD8]/85 border-[#F6EAD8]/20 hover:border-[#C59B6D]/60"
+            }`}
+          >
+            Request Booking
+          </button>
+        </div>
+      </div>
+
       {/* Vertical Selector */}
       <div>
-        <label className="block text-[11px] uppercase tracking-[0.2em] text-[#F6EAD8]/75 mb-2">
+        <span className="block text-[11px] uppercase tracking-[0.2em] text-[#F6EAD8]/75 mb-2">
           Space Vertical *
-        </label>
+        </span>
         <div className="grid grid-cols-2 sm:grid-cols-3 lg:grid-cols-5 gap-2">
           {[
             ...VERTICALS.map((v) => ({ slug: v.slug as EnquiryVertical, label: v.shortTitle })),
@@ -295,10 +444,14 @@ export function EnquiryForm({
       {/* Common Contact Fields */}
       <div className="grid grid-cols-1 sm:grid-cols-2 gap-5">
         <div>
-          <label className="block text-[11px] uppercase tracking-[0.2em] text-[#F6EAD8]/75 mb-2">
+          <label
+            htmlFor="enq-fullName"
+            className="block text-[11px] uppercase tracking-[0.2em] text-[#F6EAD8]/75 mb-2"
+          >
             Full Name *
           </label>
           <input
+            id="enq-fullName"
             type="text"
             required
             value={fullName}
@@ -309,10 +462,14 @@ export function EnquiryForm({
         </div>
 
         <div>
-          <label className="block text-[11px] uppercase tracking-[0.2em] text-[#F6EAD8]/75 mb-2">
+          <label
+            htmlFor="enq-email"
+            className="block text-[11px] uppercase tracking-[0.2em] text-[#F6EAD8]/75 mb-2"
+          >
             Work Email *
           </label>
           <input
+            id="enq-email"
             type="email"
             required
             value={email}
@@ -325,10 +482,14 @@ export function EnquiryForm({
 
       <div className="grid grid-cols-1 sm:grid-cols-2 gap-5">
         <div>
-          <label className="block text-[11px] uppercase tracking-[0.2em] text-[#F6EAD8]/75 mb-2">
+          <label
+            htmlFor="enq-phone"
+            className="block text-[11px] uppercase tracking-[0.2em] text-[#F6EAD8]/75 mb-2"
+          >
             Phone / WhatsApp *
           </label>
           <input
+            id="enq-phone"
             type="tel"
             required
             value={phone}
@@ -339,10 +500,14 @@ export function EnquiryForm({
         </div>
 
         <div>
-          <label className="block text-[11px] uppercase tracking-[0.2em] text-[#F6EAD8]/75 mb-2">
+          <label
+            htmlFor="enq-company"
+            className="block text-[11px] uppercase tracking-[0.2em] text-[#F6EAD8]/75 mb-2"
+          >
             Company / Brand Name
           </label>
           <input
+            id="enq-company"
             type="text"
             value={companyName}
             onChange={(e) => setCompanyName(e.target.value)}
@@ -355,10 +520,14 @@ export function EnquiryForm({
       {/* Location & Optional Specific Space */}
       <div className="grid grid-cols-1 sm:grid-cols-2 gap-5">
         <div>
-          <label className="block text-[11px] uppercase tracking-[0.2em] text-[#F6EAD8]/75 mb-2">
+          <label
+            htmlFor="enq-city"
+            className="block text-[11px] uppercase tracking-[0.2em] text-[#F6EAD8]/75 mb-2"
+          >
             Preferred City *
           </label>
           <select
+            id="enq-city"
             required
             value={city}
             onChange={(e) => {
@@ -368,7 +537,7 @@ export function EnquiryForm({
             className="w-full bg-[#320700] border border-[#F6EAD8]/25 text-[#F6EAD8] px-4 py-2.5 text-sm focus:outline-none focus:border-[#C59B6D]"
           >
             <option value="">Select a city</option>
-            {CITIES.map((c) => (
+            {cities.map((c) => (
               <option key={c.slug} value={c.slug}>
                 {c.name}
               </option>
@@ -378,10 +547,14 @@ export function EnquiryForm({
         </div>
 
         <div>
-          <label className="block text-[11px] uppercase tracking-[0.2em] text-[#F6EAD8]/75 mb-2">
+          <label
+            htmlFor="enq-micromarket"
+            className="block text-[11px] uppercase tracking-[0.2em] text-[#F6EAD8]/75 mb-2"
+          >
             Preferred Micro-Market / Area
           </label>
           <input
+            id="enq-micromarket"
             type="text"
             value={microMarket}
             onChange={(e) => setMicroMarket(e.target.value)}
@@ -393,10 +566,14 @@ export function EnquiryForm({
 
       {vertical !== "interior-design" && matchingSpacesForVertical.length > 0 && (
         <div>
-          <label className="block text-[11px] uppercase tracking-[0.2em] text-[#F6EAD8]/75 mb-2">
+          <label
+            htmlFor="enq-spaceSlug"
+            className="block text-[11px] uppercase tracking-[0.2em] text-[#F6EAD8]/75 mb-2"
+          >
             Specific Listed Space (Optional)
           </label>
           <select
+            id="enq-spaceSlug"
             value={spaceSlug}
             onChange={(e) => setSpaceSlug(e.target.value)}
             className="w-full bg-[#320700] border border-[#F6EAD8]/25 text-[#F6EAD8] px-4 py-2.5 text-sm focus:outline-none focus:border-[#C59B6D]"
@@ -418,50 +595,97 @@ export function EnquiryForm({
         </div>
 
         {vertical === "virtual-addresses" && (
-          <div className="grid grid-cols-1 sm:grid-cols-3 gap-4">
+          <div className="space-y-4">
             <div>
-              <label className="block text-[11px] uppercase tracking-[0.18em] text-[#F6EAD8]/75 mb-2">
-                Primary Purpose *
-              </label>
-              <select
-                value={registrationPurpose}
-                onChange={(e) => setRegistrationPurpose(e.target.value)}
-                className="w-full bg-[#320700] border border-[#F6EAD8]/25 text-[#F6EAD8] px-3 py-2.5 text-sm focus:outline-none focus:border-[#C59B6D]"
-              >
-                <option value="GST Registration">GST Registration</option>
-                <option value="Company / ROC Incorporation">Company / ROC Incorporation</option>
-                <option value="GST + ROC Registration">GST + ROC Bundle</option>
-                <option value="Mailing & Business Address">Mailing &amp; Business Address</option>
-              </select>
+              <span className="block text-[11px] uppercase tracking-[0.18em] text-[#F6EAD8]/80 mb-2">
+                Select Required Address Services (Separate Provider-Confirmed Items) *
+              </span>
+              <div className="grid grid-cols-1 sm:grid-cols-3 gap-3">
+                <label className="flex items-start gap-2.5 p-3 bg-[#4A0A00]/80 border border-[#F6EAD8]/20 cursor-pointer">
+                  <input
+                    type="checkbox"
+                    checked={needMailingAddress}
+                    onChange={(e) => setNeedMailingAddress(e.target.checked)}
+                    className="mt-0.5 accent-[#C59B6D]"
+                  />
+                  <span className="text-xs text-[#F6EAD8]">
+                    <strong className="block font-medium">Mailing Address</strong>
+                    <span className="text-[#F6EAD8]/65 text-[11px]">
+                      Mail &amp; courier receipt (provider-confirmed)
+                    </span>
+                  </span>
+                </label>
+
+                <label className="flex items-start gap-2.5 p-3 bg-[#4A0A00]/80 border border-[#F6EAD8]/20 cursor-pointer">
+                  <input
+                    type="checkbox"
+                    checked={needRegisteredOffice}
+                    onChange={(e) => setNeedRegisteredOffice(e.target.checked)}
+                    className="mt-0.5 accent-[#C59B6D]"
+                  />
+                  <span className="text-xs text-[#F6EAD8]">
+                    <strong className="block font-medium">Registered-Office Use</strong>
+                    <span className="text-[#F6EAD8]/65 text-[11px]">
+                      MCA / ROC filing (provider-confirmed)
+                    </span>
+                  </span>
+                </label>
+
+                <label className="flex items-start gap-2.5 p-3 bg-[#4A0A00]/80 border border-[#F6EAD8]/20 cursor-pointer">
+                  <input
+                    type="checkbox"
+                    checked={needGstRegistration}
+                    onChange={(e) => setNeedGstRegistration(e.target.checked)}
+                    className="mt-0.5 accent-[#C59B6D]"
+                  />
+                  <span className="text-xs text-[#F6EAD8]">
+                    <strong className="block font-medium">GST Registration Use</strong>
+                    <span className="text-[#F6EAD8]/65 text-[11px]">
+                      GST / APOB kit (provider-confirmed)
+                    </span>
+                  </span>
+                </label>
+              </div>
             </div>
-            <div>
-              <label className="block text-[11px] uppercase tracking-[0.18em] text-[#F6EAD8]/75 mb-2">
-                Entity Type
-              </label>
-              <select
-                value={entityType}
-                onChange={(e) => setEntityType(e.target.value)}
-                className="w-full bg-[#320700] border border-[#F6EAD8]/25 text-[#F6EAD8] px-3 py-2.5 text-sm focus:outline-none focus:border-[#C59B6D]"
-              >
-                <option value="Private Limited">Private Limited</option>
-                <option value="LLP">LLP</option>
-                <option value="Sole Proprietorship">Sole Proprietorship</option>
-                <option value="Partnership / OPC / Other">Partnership / OPC / Other</option>
-              </select>
-            </div>
-            <div>
-              <label className="block text-[11px] uppercase tracking-[0.18em] text-[#F6EAD8]/75 mb-2">
-                Preferred Tenure
-              </label>
-              <select
-                value={virtualTenure}
-                onChange={(e) => setVirtualTenure(e.target.value)}
-                className="w-full bg-[#320700] border border-[#F6EAD8]/25 text-[#F6EAD8] px-3 py-2.5 text-sm focus:outline-none focus:border-[#C59B6D]"
-              >
-                <option value="6 Months">6 Months</option>
-                <option value="12 Months">12 Months</option>
-                <option value="24 Months">24 Months</option>
-              </select>
+
+            <div className="grid grid-cols-1 sm:grid-cols-2 gap-4">
+              <div>
+                <label
+                  htmlFor="enq-entityType"
+                  className="block text-[11px] uppercase tracking-[0.18em] text-[#F6EAD8]/75 mb-2"
+                >
+                  Entity Type
+                </label>
+                <select
+                  id="enq-entityType"
+                  value={entityType}
+                  onChange={(e) => setEntityType(e.target.value)}
+                  className="w-full bg-[#320700] border border-[#F6EAD8]/25 text-[#F6EAD8] px-3 py-2.5 text-sm focus:outline-none focus:border-[#C59B6D]"
+                >
+                  <option value="Private Limited">Private Limited</option>
+                  <option value="LLP">LLP</option>
+                  <option value="Sole Proprietorship">Sole Proprietorship</option>
+                  <option value="Partnership / OPC / Other">Partnership / OPC / Other</option>
+                </select>
+              </div>
+              <div>
+                <label
+                  htmlFor="enq-virtualTenure"
+                  className="block text-[11px] uppercase tracking-[0.18em] text-[#F6EAD8]/75 mb-2"
+                >
+                  Preferred Tenure
+                </label>
+                <select
+                  id="enq-virtualTenure"
+                  value={virtualTenure}
+                  onChange={(e) => setVirtualTenure(e.target.value)}
+                  className="w-full bg-[#320700] border border-[#F6EAD8]/25 text-[#F6EAD8] px-3 py-2.5 text-sm focus:outline-none focus:border-[#C59B6D]"
+                >
+                  <option value="6 Months">6 Months</option>
+                  <option value="12 Months">12 Months</option>
+                  <option value="24 Months">24 Months</option>
+                </select>
+              </div>
             </div>
           </div>
         )}
@@ -469,10 +693,14 @@ export function EnquiryForm({
         {vertical === "coworking-spaces" && (
           <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-4 gap-4">
             <div>
-              <label className="block text-[11px] uppercase tracking-[0.18em] text-[#F6EAD8]/75 mb-2">
+              <label
+                htmlFor="enq-seatingType"
+                className="block text-[11px] uppercase tracking-[0.18em] text-[#F6EAD8]/75 mb-2"
+              >
                 Seating Type *
               </label>
               <select
+                id="enq-seatingType"
                 value={seatingType}
                 onChange={(e) => setSeatingType(e.target.value)}
                 className="w-full bg-[#320700] border border-[#F6EAD8]/25 text-[#F6EAD8] px-3 py-2.5 text-sm focus:outline-none focus:border-[#C59B6D]"
@@ -483,10 +711,14 @@ export function EnquiryForm({
               </select>
             </div>
             <div>
-              <label className="block text-[11px] uppercase tracking-[0.18em] text-[#F6EAD8]/75 mb-2">
+              <label
+                htmlFor="enq-cwSeats"
+                className="block text-[11px] uppercase tracking-[0.18em] text-[#F6EAD8]/75 mb-2"
+              >
                 Seats Needed *
               </label>
               <input
+                id="enq-cwSeats"
                 type="number"
                 min={1}
                 max={200}
@@ -497,10 +729,14 @@ export function EnquiryForm({
               />
             </div>
             <div>
-              <label className="block text-[11px] uppercase tracking-[0.18em] text-[#F6EAD8]/75 mb-2">
+              <label
+                htmlFor="enq-moveInDate"
+                className="block text-[11px] uppercase tracking-[0.18em] text-[#F6EAD8]/75 mb-2"
+              >
                 Target Move-In Date
               </label>
               <input
+                id="enq-moveInDate"
                 type="date"
                 value={moveInDate}
                 onChange={(e) => setMoveInDate(e.target.value)}
@@ -508,10 +744,14 @@ export function EnquiryForm({
               />
             </div>
             <div>
-              <label className="block text-[11px] uppercase tracking-[0.18em] text-[#F6EAD8]/75 mb-2">
+              <label
+                htmlFor="enq-workSchedule"
+                className="block text-[11px] uppercase tracking-[0.18em] text-[#F6EAD8]/75 mb-2"
+              >
                 Work Schedule
               </label>
               <select
+                id="enq-workSchedule"
                 value={workSchedule}
                 onChange={(e) => setWorkSchedule(e.target.value)}
                 className="w-full bg-[#320700] border border-[#F6EAD8]/25 text-[#F6EAD8] px-3 py-2.5 text-sm focus:outline-none focus:border-[#C59B6D]"
@@ -527,10 +767,14 @@ export function EnquiryForm({
         {vertical === "meeting-rooms" && (
           <div className="grid grid-cols-1 sm:grid-cols-2 gap-4">
             <div>
-              <label className="block text-[11px] uppercase tracking-[0.18em] text-[#F6EAD8]/75 mb-2">
+              <label
+                htmlFor="enq-roomType"
+                className="block text-[11px] uppercase tracking-[0.18em] text-[#F6EAD8]/75 mb-2"
+              >
                 Room Format *
               </label>
               <select
+                id="enq-roomType"
                 value={roomType}
                 onChange={(e) => setRoomType(e.target.value)}
                 className="w-full bg-[#320700] border border-[#F6EAD8]/25 text-[#F6EAD8] px-3 py-2.5 text-sm focus:outline-none focus:border-[#C59B6D]"
@@ -542,10 +786,14 @@ export function EnquiryForm({
               </select>
             </div>
             <div>
-              <label className="block text-[11px] uppercase tracking-[0.18em] text-[#F6EAD8]/75 mb-2">
+              <label
+                htmlFor="enq-attendees"
+                className="block text-[11px] uppercase tracking-[0.18em] text-[#F6EAD8]/75 mb-2"
+              >
                 Attendees Count *
               </label>
               <input
+                id="enq-attendees"
                 type="number"
                 min={2}
                 max={100}
@@ -556,10 +804,14 @@ export function EnquiryForm({
               />
             </div>
             <div>
-              <label className="block text-[11px] uppercase tracking-[0.18em] text-[#F6EAD8]/75 mb-2">
+              <label
+                htmlFor="enq-sessionDate"
+                className="block text-[11px] uppercase tracking-[0.18em] text-[#F6EAD8]/75 mb-2"
+              >
                 Preferred Date
               </label>
               <input
+                id="enq-sessionDate"
                 type="date"
                 value={sessionDate}
                 onChange={(e) => setSessionDate(e.target.value)}
@@ -567,10 +819,14 @@ export function EnquiryForm({
               />
             </div>
             <div>
-              <label className="block text-[11px] uppercase tracking-[0.18em] text-[#F6EAD8]/75 mb-2">
+              <label
+                htmlFor="enq-sessionDuration"
+                className="block text-[11px] uppercase tracking-[0.18em] text-[#F6EAD8]/75 mb-2"
+              >
                 Session Duration
               </label>
               <select
+                id="enq-sessionDuration"
                 value={sessionDuration}
                 onChange={(e) => setSessionDuration(e.target.value)}
                 className="w-full bg-[#320700] border border-[#F6EAD8]/25 text-[#F6EAD8] px-3 py-2.5 text-sm focus:outline-none focus:border-[#C59B6D]"
@@ -582,10 +838,14 @@ export function EnquiryForm({
               </select>
             </div>
             <div className="sm:col-span-2">
-              <label className="block text-[11px] uppercase tracking-[0.18em] text-[#F6EAD8]/75 mb-2">
+              <label
+                htmlFor="enq-av"
+                className="block text-[11px] uppercase tracking-[0.18em] text-[#F6EAD8]/75 mb-2"
+              >
                 AV &amp; Hospitality Needs
               </label>
               <input
+                id="enq-av"
                 type="text"
                 value={avAndCatering}
                 onChange={(e) => setAvAndCatering(e.target.value)}
@@ -599,10 +859,14 @@ export function EnquiryForm({
         {vertical === "private-offices" && (
           <div className="grid grid-cols-1 sm:grid-cols-2 gap-4">
             <div>
-              <label className="block text-[11px] uppercase tracking-[0.18em] text-[#F6EAD8]/75 mb-2">
+              <label
+                htmlFor="enq-teamSeats"
+                className="block text-[11px] uppercase tracking-[0.18em] text-[#F6EAD8]/75 mb-2"
+              >
                 Team Size (Seats) *
               </label>
               <select
+                id="enq-teamSeats"
                 value={teamSeats}
                 onChange={(e) => setTeamSeats(e.target.value)}
                 className="w-full bg-[#320700] border border-[#F6EAD8]/25 text-[#F6EAD8] px-3 py-2.5 text-sm focus:outline-none focus:border-[#C59B6D]"
@@ -614,10 +878,14 @@ export function EnquiryForm({
               </select>
             </div>
             <div>
-              <label className="block text-[11px] uppercase tracking-[0.18em] text-[#F6EAD8]/75 mb-2">
+              <label
+                htmlFor="enq-cabinConfig"
+                className="block text-[11px] uppercase tracking-[0.18em] text-[#F6EAD8]/75 mb-2"
+              >
                 Cabin &amp; Layout Preference
               </label>
               <input
+                id="enq-cabinConfig"
                 type="text"
                 value={cabinConfig}
                 onChange={(e) => setCabinConfig(e.target.value)}
@@ -626,10 +894,14 @@ export function EnquiryForm({
               />
             </div>
             <div>
-              <label className="block text-[11px] uppercase tracking-[0.18em] text-[#F6EAD8]/75 mb-2">
+              <label
+                htmlFor="enq-officeTenure"
+                className="block text-[11px] uppercase tracking-[0.18em] text-[#F6EAD8]/75 mb-2"
+              >
                 Preferred Lease Tenure
               </label>
               <select
+                id="enq-officeTenure"
                 value={officeTenure}
                 onChange={(e) => setOfficeTenure(e.target.value)}
                 className="w-full bg-[#320700] border border-[#F6EAD8]/25 text-[#F6EAD8] px-3 py-2.5 text-sm focus:outline-none focus:border-[#C59B6D]"
@@ -640,10 +912,14 @@ export function EnquiryForm({
               </select>
             </div>
             <div>
-              <label className="block text-[11px] uppercase tracking-[0.18em] text-[#F6EAD8]/75 mb-2">
+              <label
+                htmlFor="enq-officeTimeline"
+                className="block text-[11px] uppercase tracking-[0.18em] text-[#F6EAD8]/75 mb-2"
+              >
                 Move-In Timeline
               </label>
               <select
+                id="enq-officeTimeline"
                 value={officeTimeline}
                 onChange={(e) => setOfficeTimeline(e.target.value)}
                 className="w-full bg-[#320700] border border-[#F6EAD8]/25 text-[#F6EAD8] px-3 py-2.5 text-sm focus:outline-none focus:border-[#C59B6D]"
@@ -660,10 +936,14 @@ export function EnquiryForm({
         {vertical === "interior-design" && (
           <div className="grid grid-cols-1 sm:grid-cols-3 gap-4">
             <div>
-              <label className="block text-[11px] uppercase tracking-[0.18em] text-[#F6EAD8]/75 mb-2">
+              <label
+                htmlFor="enq-designScope"
+                className="block text-[11px] uppercase tracking-[0.18em] text-[#F6EAD8]/75 mb-2"
+              >
                 Engagement Tier
               </label>
               <select
+                id="enq-designScope"
                 value={designScope}
                 onChange={(e) => setDesignScope(e.target.value)}
                 className="w-full bg-[#320700] border border-[#F6EAD8]/25 text-[#F6EAD8] px-3 py-2.5 text-sm focus:outline-none focus:border-[#C59B6D]"
@@ -674,10 +954,14 @@ export function EnquiryForm({
               </select>
             </div>
             <div>
-              <label className="block text-[11px] uppercase tracking-[0.18em] text-[#F6EAD8]/75 mb-2">
+              <label
+                htmlFor="enq-typology"
+                className="block text-[11px] uppercase tracking-[0.18em] text-[#F6EAD8]/75 mb-2"
+              >
                 Property Typology
               </label>
               <select
+                id="enq-typology"
                 value={propertyTypology}
                 onChange={(e) => setPropertyTypology(e.target.value)}
                 className="w-full bg-[#320700] border border-[#F6EAD8]/25 text-[#F6EAD8] px-3 py-2.5 text-sm focus:outline-none focus:border-[#C59B6D]"
@@ -689,10 +973,14 @@ export function EnquiryForm({
               </select>
             </div>
             <div>
-              <label className="block text-[11px] uppercase tracking-[0.18em] text-[#F6EAD8]/75 mb-2">
+              <label
+                htmlFor="enq-sqft"
+                className="block text-[11px] uppercase tracking-[0.18em] text-[#F6EAD8]/75 mb-2"
+              >
                 Approx. Area (sq. ft.)
               </label>
               <input
+                id="enq-sqft"
                 type="text"
                 value={approxSqFt}
                 onChange={(e) => setApproxSqFt(e.target.value)}
@@ -706,10 +994,14 @@ export function EnquiryForm({
 
       {/* Additional Notes */}
       <div>
-        <label className="block text-[11px] uppercase tracking-[0.2em] text-[#F6EAD8]/75 mb-2">
+        <label
+          htmlFor="enq-notes"
+          className="block text-[11px] uppercase tracking-[0.2em] text-[#F6EAD8]/75 mb-2"
+        >
           Additional Requirements / Questions
         </label>
         <textarea
+          id="enq-notes"
           rows={3}
           value={notes}
           onChange={(e) => setNotes(e.target.value)}
@@ -718,8 +1010,35 @@ export function EnquiryForm({
         />
       </div>
 
+      {/* Consent Checkbox & Privacy Notice */}
+      <label className="flex items-start gap-3 p-3.5 bg-[#320700]/70 border border-[#F6EAD8]/15 text-xs text-[#F6EAD8]/85 cursor-pointer">
+        <input
+          type="checkbox"
+          required
+          checked={consentAccepted}
+          onChange={(e) => setConsentAccepted(e.target.checked)}
+          className="mt-0.5 accent-[#C59B6D]"
+        />
+        <span>
+          I consent to Tatva saving my submission to process this request and contacting me by email or phone in accordance with the{" "}
+          <Link
+            href="/legal/privacy-policy"
+            target="_blank"
+            className="text-[#C59B6D] underline hover:text-[#F6EAD8]"
+          >
+            Privacy Notice
+          </Link>
+          . *
+        </span>
+      </label>
+
+      <TurnstileWidget onToken={setTurnstileToken} />
+
       {errorMsg && (
-        <div className="p-3 bg-red-950/60 border border-red-400/50 text-red-200 text-xs">
+        <div
+          role="alert"
+          className="p-3 bg-red-950/70 border border-red-400/60 text-red-100 text-xs"
+        >
           {errorMsg}
         </div>
       )}
@@ -729,7 +1048,15 @@ export function EnquiryForm({
         disabled={isSubmitting}
         className="w-full py-4 px-6 bg-[#C59B6D] text-[#320700] hover:bg-[#F6EAD8] disabled:opacity-70 disabled:cursor-not-allowed uppercase tracking-[0.25em] text-xs font-semibold transition-all duration-300 shadow-md cursor-pointer inline-flex items-center justify-center gap-2"
       >
-        <span>{isSubmitting ? "Sending Enquiry..." : "Send Enquiry"}</span>
+        <span>
+          {isSubmitting
+            ? intent === "booking_request"
+              ? "Submitting Booking Request..."
+              : "Sending Enquiry..."
+            : intent === "booking_request"
+            ? "Request Booking"
+            : "Send Enquiry"}
+        </span>
         <ArrowRight className="w-4 h-4" />
       </button>
     </form>

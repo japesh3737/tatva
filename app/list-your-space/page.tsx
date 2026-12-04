@@ -5,48 +5,54 @@ import { SiteHeader } from "@/components/site/site-header";
 import { SiteFooter } from "@/components/site/site-footer";
 import { PartnerApplicationForm } from "@/components/forms/partner-application-form";
 import { VERTICALS } from "@/lib/spaces";
+import { getActiveCities } from "@/lib/marketplace-queries";
+
+export const dynamic = "force-dynamic";
 
 export const metadata: Metadata = {
   title: "List Your Space | Tatva Partner Network",
   description:
     "Partner with Tatva to showcase your virtual offices, coworking floors, executive meeting rooms, and private office suites to curated corporate and founder demand.",
+  alternates: { canonical: "/list-your-space" },
 };
 
 const PARTNER_STEPS = [
   {
     num: "01",
-    title: "Submit Property Details",
+    title: "Submit Application & Private Files",
     description:
-      "Share your address, capacity, and available verticals using our text-first partner application below.",
+      "Share your address, capacity, available verticals, and upload private KYC documents and property photos.",
   },
   {
     num: "02",
-    title: "Concierge Verification",
+    title: "Concierge & Security Review",
     description:
-      "Our onboarding team reviews your application, schedules a brief walkthrough, and collects documents manually.",
+      "Uploaded files are scanned and stored privately; our onboarding team verifies compliance and property details.",
   },
   {
     num: "03",
-    title: "Curated Listing Goes Live",
+    title: "Admin Approval & Publishing",
     description:
-      "Your space is published across Tatva's vertical and city directories with architectural presentation.",
+      "Listings go live only after admin review and approval across Tatva's vertical and city directories.",
   },
   {
     num: "04",
     title: "Receive Qualified Enquiries",
     description:
-      "Every incoming enquiry carries a tracked reference ID and vertical-specific brief tailored to your inventory.",
+      "Every incoming enquiry and booking request carries a tracked reference ID and vertical-specific brief.",
   },
 ];
 
 const PARTNER_BENEFITS = [
   "Curated demand across Virtual Addresses, Coworking, Meeting Rooms, and Private Offices",
   "Structured vertical-tagged enquiries with seat counts, dates, and entity requirements upfront",
-  "Manual concierge vetting—no unverified spam or noisy cold leads",
+  "Private, non-public handling of KYC documents and compliance records",
   "Optional interior design & turnkey upgrade support from Tatva Architecture Studio",
 ];
 
-export default function ListYourSpacePage() {
+export default async function ListYourSpacePage() {
+  const cities = await getActiveCities();
+
   return (
     <div className="min-h-screen bg-[#4A0A00] text-[#F6EAD8] bg-tatva-grain flex flex-col">
       <SiteHeader />
@@ -114,12 +120,8 @@ export default function ListYourSpacePage() {
                       <div className="text-xs font-mono text-[#C59B6D] mb-0.5">
                         {v.number} {"//"} {v.tag}
                       </div>
-                      <div className="text-sm font-medium text-[#F6EAD8]">
-                        {v.title}
-                      </div>
-                      <p className="text-xs text-[#F6EAD8]/70 font-light mt-1">
-                        {v.tagline}
-                      </p>
+                      <div className="text-sm font-medium text-[#F6EAD8]">{v.title}</div>
+                      <p className="text-xs text-[#F6EAD8]/70 font-light mt-1">{v.tagline}</p>
                     </div>
                   </div>
                 ))}
@@ -133,7 +135,7 @@ export default function ListYourSpacePage() {
       <section className="py-16 sm:py-20 px-6 sm:px-12 max-w-7xl mx-auto w-full">
         <div className="text-center max-w-2xl mx-auto mb-12">
           <span className="text-[11px] font-mono uppercase tracking-[0.3em] text-[#C59B6D] block mb-2">
-            V1 Manual Onboarding Flow
+            Verified Onboarding Flow
           </span>
           <h2
             className="text-3xl sm:text-4xl font-normal text-[#F6EAD8]"
@@ -149,12 +151,8 @@ export default function ListYourSpacePage() {
               key={step.num}
               className="bg-[#320700]/75 border border-[#F6EAD8]/15 p-6 space-y-3"
             >
-              <span className="text-2xl font-mono text-[#C59B6D] block">
-                {step.num}
-              </span>
-              <h3 className="text-base font-medium text-[#F6EAD8]">
-                {step.title}
-              </h3>
+              <span className="text-2xl font-mono text-[#C59B6D] block">{step.num}</span>
+              <h3 className="text-base font-medium text-[#F6EAD8]">{step.title}</h3>
               <p className="text-xs text-[#F6EAD8]/75 font-light leading-relaxed">
                 {step.description}
               </p>
@@ -169,7 +167,7 @@ export default function ListYourSpacePage() {
         className="py-16 sm:py-24 bg-[#320700] border-t border-[#F6EAD8]/15 px-6 sm:px-12"
       >
         <div className="max-w-4xl mx-auto">
-          <PartnerApplicationForm />
+          <PartnerApplicationForm cities={cities} />
         </div>
       </section>
 

@@ -7,6 +7,7 @@ import { SiteFooter } from "@/components/site/site-footer";
 export const metadata = {
   title: "Gallery | Tatva Studio",
   description: "Explore our portfolio of previous architectural and interior design projects.",
+  alternates: { canonical: "/gallery" },
 };
 
 import galleryData from "@/lib/gallery-data.json";

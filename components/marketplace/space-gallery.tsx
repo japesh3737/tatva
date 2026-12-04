@@ -65,6 +65,7 @@ export function SpaceGallery({
               <img
                 src={src}
                 alt={`${title} thumbnail ${idx + 1}`}
+                loading="lazy"
                 className="w-full h-full object-cover"
               />
             </button>

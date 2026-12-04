@@ -1,28 +1,38 @@
 "use client";
 
-import React, { useMemo, useState } from "react";
+import React, { useEffect, useMemo, useState } from "react";
 import Link from "next/link";
-import { Search, Check, MapPin, ArrowRight } from "lucide-react";
-import { CITIES, SpaceListing, VerticalDefinition } from "@/lib/spaces";
+import { Search, Check, MapPin, ArrowRight, ShieldCheck } from "lucide-react";
+import { CityDefinition, SpaceListing, VerticalDefinition } from "@/lib/spaces";
 import { SpaceCard } from "@/components/marketplace/space-card";
 import { EnquiryForm } from "@/components/forms/enquiry-form";
 import { SiteHeader } from "@/components/site/site-header";
 import { SiteFooter } from "@/components/site/site-footer";
+import { trackTatvaEvent } from "@/lib/analytics";
 
 export function VerticalPageView({
   vertical,
   spaces,
+  cities,
 }: {
   vertical: VerticalDefinition;
   spaces: SpaceListing[];
+  cities: CityDefinition[];
 }) {
   const [selectedCity, setSelectedCity] = useState<string>("all");
   const [query, setQuery] = useState("");
 
+  useEffect(() => {
+    trackTatvaEvent("vertical_view", {
+      vertical: vertical.slug,
+      listingCount: spaces.length,
+    });
+  }, [vertical.slug, spaces.length]);
+
   const availableCities = useMemo(() => {
     const citySet = new Set(spaces.map((s) => s.city));
-    return CITIES.filter((c) => citySet.has(c.slug));
-  }, [spaces]);
+    return cities.filter((c) => citySet.has(c.slug));
+  }, [spaces, cities]);
 
   const filteredSpaces = useMemo(() => {
     return spaces.filter((s) => {
@@ -158,8 +168,12 @@ export function VerticalPageView({
 
           {/* Search input */}
           <div className="relative w-full lg:w-80">
+            <label htmlFor="vertical-search" className="sr-only">
+              Search city or micro-market
+            </label>
             <Search className="w-4 h-4 text-[#C59B6D] absolute left-3.5 top-1/2 -translate-y-1/2" />
             <input
+              id="vertical-search"
               type="text"
               value={query}
               onChange={(e) => setQuery(e.target.value)}
@@ -168,6 +182,41 @@ export function VerticalPageView({
             />
           </div>
         </div>
+
+        {vertical.slug === "virtual-addresses" && (
+          <div className="mb-10 p-6 bg-[#320700]/80 border border-[#C59B6D]/40 space-y-4">
+            <div className="flex items-center gap-2 text-xs font-mono uppercase tracking-[0.22em] text-[#C59B6D]">
+              <ShieldCheck className="w-4 h-4" />
+              <span>Separate Provider-Confirmed Virtual Address Items</span>
+            </div>
+            <div className="grid grid-cols-1 md:grid-cols-3 gap-4 text-xs text-[#F6EAD8]/85 font-light">
+              <div className="p-4 bg-[#4A0A00]/80 border border-[#F6EAD8]/15">
+                <strong className="text-[#C59B6D] block uppercase tracking-wider font-mono mb-1">
+                  1. Mailing Address
+                </strong>
+                <span>
+                  Commercial address for mail &amp; courier handling. Confirmed separately by the space operator.
+                </span>
+              </div>
+              <div className="p-4 bg-[#4A0A00]/80 border border-[#F6EAD8]/15">
+                <strong className="text-[#C59B6D] block uppercase tracking-wider font-mono mb-1">
+                  2. Registered-Office Use
+                </strong>
+                <span>
+                  MCA / ROC company registration eligibility, subject to separate provider confirmation &amp; KYC.
+                </span>
+              </div>
+              <div className="p-4 bg-[#4A0A00]/80 border border-[#F6EAD8]/15">
+                <strong className="text-[#C59B6D] block uppercase tracking-wider font-mono mb-1">
+                  3. GST Registration Use
+                </strong>
+                <span>
+                  GST / APOB compliance pack (NOC, rent agreement, utility bill) issued only when confirmed by the provider.
+                </span>
+              </div>
+            </div>
+          </div>
+        )}
 
         {/* City Pills */}
         <div className="flex flex-wrap items-center gap-2.5 mb-10">
@@ -244,8 +293,10 @@ export function VerticalPageView({
           <EnquiryForm
             defaultVertical={vertical.slug}
             defaultCity={selectedCity !== "all" ? selectedCity : ""}
+            cities={cities}
+            spaces={spaces}
             heading={`Send Enquiry — ${vertical.title}`}
-            subheading={`Request availability and custom pricing for ${vertical.title.toLowerCase()}. Your submission receives a tracked reference ID and ${vertical.tag} tag.`}
+            subheading={`Send an enquiry or request a booking for ${vertical.title.toLowerCase()}. Your submission is saved with a tracked reference ID and ${vertical.tag} tag.`}
           />
         </div>
       </section>

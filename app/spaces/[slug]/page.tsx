@@ -2,21 +2,22 @@ import type { Metadata } from "next";
 import Link from "next/link";
 import { notFound } from "next/navigation";
 import { Check, MapPin, ShieldCheck, ArrowLeft, Layers } from "lucide-react";
+import { getVerticalBySlug } from "@/lib/spaces";
 import {
-  ALL_SPACES,
-  getCityBySlug,
-  getSpaceBySlug,
-  getVerticalBySlug,
-} from "@/lib/spaces";
+  getActiveCities,
+  getActiveCityBySlug,
+  getPublishedSpaceBySlug,
+  getPublishedSpaces,
+} from "@/lib/marketplace-queries";
 import { SiteHeader } from "@/components/site/site-header";
 import { SiteFooter } from "@/components/site/site-footer";
 import { SpaceGallery } from "@/components/marketplace/space-gallery";
 import { SpaceCard } from "@/components/marketplace/space-card";
 import { EnquiryForm } from "@/components/forms/enquiry-form";
+import { LazyLocationMap } from "@/components/marketplace/lazy-location-map";
+import { PageViewTracker } from "@/components/analytics/page-view-tracker";
 
-export async function generateStaticParams() {
-  return ALL_SPACES.map((space) => ({ slug: space.slug }));
-}
+export const dynamic = "force-dynamic";
 
 export async function generateMetadata({
   params,
@@ -24,13 +25,14 @@ export async function generateMetadata({
   params: Promise<{ slug: string }>;
 }): Promise<Metadata> {
   const { slug } = await params;
-  const space = getSpaceBySlug(slug);
+  const space = await getPublishedSpaceBySlug(slug);
   if (!space) {
     return { title: "Space Not Found | Tatva Workspaces" };
   }
   return {
     title: `${space.name} | Tatva Workspaces`,
     description: space.summary,
+    alternates: { canonical: `/spaces/${space.slug}` },
   };
 }
 
@@ -58,22 +60,55 @@ export default async function SpaceDetailPage({
   params: Promise<{ slug: string }>;
 }) {
   const { slug } = await params;
-  const space = getSpaceBySlug(slug);
+  const space = await getPublishedSpaceBySlug(slug);
   if (!space) {
     notFound();
   }
 
   const vertical = getVerticalBySlug(space.vertical)!;
-  const city = getCityBySlug(space.city);
+  const [city, allCities, allPublished] = await Promise.all([
+    getActiveCityBySlug(space.city),
+    getActiveCities(),
+    getPublishedSpaces(),
+  ]);
 
-  const relatedSpaces = ALL_SPACES.filter(
-    (s) =>
-      s.slug !== space.slug &&
-      (s.city === space.city || s.vertical === space.vertical)
-  ).slice(0, 3);
+  const relatedSpaces = allPublished
+    .filter(
+      (s) =>
+        s.slug !== space.slug &&
+        (s.city === space.city || s.vertical === space.vertical)
+    )
+    .slice(0, 3);
+
+  const jsonLd = {
+    "@context": "https://schema.org",
+    "@type": "Place",
+    name: space.name,
+    description: space.summary,
+    address: {
+      "@type": "PostalAddress",
+      streetAddress: space.addressLine,
+      addressLocality: space.cityName,
+      addressCountry: "IN",
+    },
+  };
+
+  const va = space.virtualAddressCapabilities;
 
   return (
     <div className="min-h-screen bg-[#4A0A00] text-[#F6EAD8] bg-tatva-grain flex flex-col">
+      <script
+        type="application/ld+json"
+        dangerouslySetInnerHTML={{ __html: JSON.stringify(jsonLd) }}
+      />
+      <PageViewTracker
+        event="listing_view"
+        params={{
+          listingSlug: space.slug,
+          vertical: space.vertical,
+          city: space.city,
+        }}
+      />
       <SiteHeader />
 
       {/* Breadcrumbs */}
@@ -83,18 +118,12 @@ export default async function SpaceDetailPage({
             Home
           </Link>
           <span>/</span>
-          <Link
-            href={vertical.route}
-            className="hover:text-[#C59B6D] transition-colors"
-          >
+          <Link href={vertical.route} className="hover:text-[#C59B6D] transition-colors">
             {vertical.title}
           </Link>
           <span>/</span>
           {city ? (
-            <Link
-              href={`/cities/${city.slug}`}
-              className="hover:text-[#C59B6D] transition-colors"
-            >
+            <Link href={`/cities/${city.slug}`} className="hover:text-[#C59B6D] transition-colors">
               {city.name}
             </Link>
           ) : (
@@ -125,6 +154,11 @@ export default async function SpaceDetailPage({
                     {space.microMarket}, {space.cityName}
                   </span>
                 </span>
+                {space.isPlaceholder && (
+                  <span className="px-3 py-1 bg-[#320700] border border-[#F6EAD8]/25 text-[10px] font-mono uppercase tracking-widest text-[#F6EAD8]/75">
+                    Sample Placeholder Listing
+                  </span>
+                )}
               </div>
 
               <h1
@@ -134,9 +168,7 @@ export default async function SpaceDetailPage({
                 {space.name}
               </h1>
 
-              <p className="text-xs sm:text-sm font-mono text-[#F6EAD8]/65">
-                {space.addressLine}
-              </p>
+              <p className="text-xs sm:text-sm font-mono text-[#F6EAD8]/65">{space.addressLine}</p>
             </div>
 
             <SpaceGallery images={space.images} title={space.name} />
@@ -156,9 +188,7 @@ export default async function SpaceDetailPage({
                   <span className="text-[10px] font-mono uppercase tracking-[0.25em] text-[#C59B6D] block">
                     Pricing
                   </span>
-                  <div className="text-sm font-mono text-[#F6EAD8] mt-0.5">
-                    {space.pricingNote}
-                  </div>
+                  <div className="text-sm font-mono text-[#F6EAD8] mt-0.5">{space.pricingNote}</div>
                 </div>
               </div>
 
@@ -169,10 +199,60 @@ export default async function SpaceDetailPage({
               <div className="p-4 bg-[#320700]/80 border-l-2 border-[#C59B6D] flex items-start gap-3 text-xs text-[#F6EAD8]/85 font-light">
                 <ShieldCheck className="w-4 h-4 text-[#C59B6D] shrink-0 mt-0.5" />
                 <span>
-                  {space.availabilityLabel}. Final commercial terms and custom pricing are shared directly after reviewing your enquiry.
+                  {space.availabilityLabel}. Final commercial terms and custom pricing are shared directly after reviewing your enquiry or booking request.
                 </span>
               </div>
             </div>
+
+            {/* Separate Provider-Confirmed Virtual Address Items */}
+            {va && (
+              <div className="bg-[#320700]/80 border border-[#C59B6D]/40 p-6 sm:p-8 space-y-4">
+                <h2 className="text-xs font-mono uppercase tracking-[0.25em] text-[#C59B6D]">
+                  Virtual Address Services (Separate Provider-Confirmed Items)
+                </h2>
+                <div className="grid grid-cols-1 sm:grid-cols-3 gap-4 text-xs">
+                  <div className="p-4 bg-[#4A0A00] border border-[#F6EAD8]/15 space-y-1.5">
+                    <div className="font-medium text-[#F6EAD8]">Mailing Address</div>
+                    <div className="font-mono text-[10px] text-[#C59B6D] uppercase">
+                      {va.mailingAddressConfirmedByProvider
+                        ? "Provider Confirmed"
+                        : va.mailingAddressAvailable
+                        ? "Pending Provider Confirmation"
+                        : "Not Offered"}
+                    </div>
+                    {va.mailingNotes && (
+                      <p className="text-[#F6EAD8]/70 font-light">{va.mailingNotes}</p>
+                    )}
+                  </div>
+
+                  <div className="p-4 bg-[#4A0A00] border border-[#F6EAD8]/15 space-y-1.5">
+                    <div className="font-medium text-[#F6EAD8]">Registered-Office Use</div>
+                    <div className="font-mono text-[10px] text-[#C59B6D] uppercase">
+                      {va.registeredOfficeConfirmedByProvider
+                        ? "Provider Confirmed"
+                        : va.registeredOfficeAvailable
+                        ? "Pending Provider Confirmation"
+                        : "Not Offered"}
+                    </div>
+                    {va.registeredOfficeNotes && (
+                      <p className="text-[#F6EAD8]/70 font-light">{va.registeredOfficeNotes}</p>
+                    )}
+                  </div>
+
+                  <div className="p-4 bg-[#4A0A00] border border-[#F6EAD8]/15 space-y-1.5">
+                    <div className="font-medium text-[#F6EAD8]">GST Registration Use</div>
+                    <div className="font-mono text-[10px] text-[#C59B6D] uppercase">
+                      {va.gstConfirmedByProvider
+                        ? "Provider Confirmed"
+                        : va.gstRegistrationAvailable
+                        ? "Pending Provider Confirmation"
+                        : "Not Offered"}
+                    </div>
+                    {va.gstNotes && <p className="text-[#F6EAD8]/70 font-light">{va.gstNotes}</p>}
+                  </div>
+                </div>
+              </div>
+            )}
 
             {/* Key Highlights & Specifications */}
             <div className="grid grid-cols-1 sm:grid-cols-2 gap-6">
@@ -221,13 +301,18 @@ export default async function SpaceDetailPage({
                     <dt className="font-mono uppercase tracking-wider text-[#F6EAD8]/60">
                       {SPEC_LABELS[key] || key}
                     </dt>
-                    <dd className="text-[#F6EAD8] font-light sm:text-right">
-                      {value}
-                    </dd>
+                    <dd className="text-[#F6EAD8] font-light sm:text-right">{value}</dd>
                   </div>
                 ))}
               </dl>
             </div>
+
+            {/* Lazy-loaded Map (Only loads when user clicks "Load Map") */}
+            <LazyLocationMap
+              addressLine={space.addressLine}
+              cityName={space.cityName}
+              spaceName={space.name}
+            />
 
             <div className="pt-2">
               <Link
@@ -240,15 +325,17 @@ export default async function SpaceDetailPage({
             </div>
           </div>
 
-          {/* Right 5: Sticky Space Enquiry Form */}
+          {/* Right 5: Sticky Space Enquiry / Booking Request Form */}
           <div className="lg:col-span-5 lg:sticky lg:top-24">
             <EnquiryForm
               defaultVertical={space.vertical}
               defaultCity={space.city}
               defaultSpaceSlug={space.slug}
               defaultSpaceName={space.name}
-              heading="Send Enquiry for This Space"
-              subheading={`Submit your requirements for ${space.name}. Our team will confirm availability and send a tailored quotation.`}
+              cities={allCities}
+              spaces={allPublished}
+              heading="Send Enquiry"
+              subheading={`Send an enquiry or request a booking for ${space.name}. Our team will confirm availability and share tailored terms.`}
             />
           </div>
         </div>
