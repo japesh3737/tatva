@@ -6,9 +6,9 @@ import { VerticalPageView } from "@/components/marketplace/vertical-page-view";
 export const dynamic = "force-dynamic";
 
 export const metadata: Metadata = {
-  title: "Virtual Addresses (Mailing, Registered Office & GST) | Tatva Workspaces",
+  title: "Virtual Addresses (Mailing Address Service) | Tatva Workspaces",
   description:
-    "Commercial virtual addresses with separate provider-confirmed Mailing Address, MCA/ROC Registered-Office use, and GST Registration use.",
+    "Commercial mailing address service across Indian metros. Any registered-office or GST-related use is subject to provider acceptance, document verification, and applicable legal requirements.",
   alternates: { canonical: "/virtual-addresses" },
 };
 

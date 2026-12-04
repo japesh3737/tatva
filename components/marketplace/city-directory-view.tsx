@@ -135,16 +135,24 @@ export function CityDirectoryView({
         </div>
 
         {filtered.length === 0 ? (
-          <div className="p-12 bg-[#320700]/70 border border-[#F6EAD8]/15 text-center space-y-4">
-            <p className="text-sm text-[#F6EAD8]/80 font-light">
-              No published listings in this vertical for {city.name} yet. Send an enquiry below and our team will source verified spaces in {city.name}.
+          <div className="p-12 bg-[#320700]/70 border border-[#F6EAD8]/15 text-center space-y-5">
+            <p className="text-sm text-[#F6EAD8]/80 font-light max-w-xl mx-auto">
+              No published listings in this vertical for {city.name} yet. Send an enquiry below for custom sourcing, or partner with Tatva to list a space in {city.name}.
             </p>
-            <a
-              href="#city-enquiry"
-              className="inline-block px-6 py-3 bg-[#C59B6D] text-[#320700] text-xs uppercase tracking-[0.2em] font-semibold"
-            >
-              Send Enquiry
-            </a>
+            <div className="flex flex-wrap items-center justify-center gap-3">
+              <a
+                href="#city-enquiry"
+                className="inline-block px-6 py-3 bg-[#C59B6D] text-[#320700] hover:bg-[#F6EAD8] text-xs uppercase tracking-[0.2em] font-semibold transition-colors"
+              >
+                Send Enquiry
+              </a>
+              <Link
+                href="/list-your-space"
+                className="inline-block px-6 py-3 border border-[#F6EAD8]/30 text-[#F6EAD8] hover:border-[#F6EAD8] text-xs uppercase tracking-[0.2em] transition-colors"
+              >
+                List Your Space
+              </Link>
+            </div>
           </div>
         ) : (
           <div className="grid grid-cols-1 md:grid-cols-2 lg:grid-cols-3 gap-8">

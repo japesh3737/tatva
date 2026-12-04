@@ -46,7 +46,7 @@ export function EnquiryForm({
   defaultIntent = "enquiry",
   lockVertical = false,
   heading = "Send Enquiry",
-  subheading = "Fields adapt automatically to your selected vertical. Share your requirements and our team will respond with tailored availability and a custom quote.",
+  subheading = "Fields adapt automatically to your selected vertical. Share your requirements and our team will respond with tailored availability (Enquire for pricing).",
   cities = CITIES,
   spaces = ALL_SPACES,
 }: EnquiryFormProps) {
@@ -155,7 +155,7 @@ export function EnquiryForm({
             registeredOfficeUseRequested: needRegisteredOffice,
             gstRegistrationUseRequested: needGstRegistration,
             providerConfirmationNotice:
-              "Mailing, registered-office, and GST use are separate provider-confirmed items.",
+              "Mailing address service only; any registered-office or GST-related use is subject to provider acceptance, document verification, and applicable legal requirements.",
             entityType,
             preferredTenure: virtualTenure,
           }
@@ -293,7 +293,7 @@ export function EnquiryForm({
               : "Your Enquiry Has Been Saved"}
           </h3>
           <p className="text-sm text-[#F6EAD8]/80 font-light max-w-lg mx-auto leading-relaxed">
-            Our concierge team has recorded your brief under the reference ID below and will confirm availability and custom pricing shortly.
+            Our concierge team has recorded your brief under the reference ID below and will share availability and pricing on enquiry shortly (Enquire for pricing).
           </p>
         </div>
 
@@ -598,7 +598,7 @@ export function EnquiryForm({
           <div className="space-y-4">
             <div>
               <span className="block text-[11px] uppercase tracking-[0.18em] text-[#F6EAD8]/80 mb-2">
-                Select Required Address Services (Separate Provider-Confirmed Items) *
+                Select Use-Case Options (Separate Requests) *
               </span>
               <div className="grid grid-cols-1 sm:grid-cols-3 gap-3">
                 <label className="flex items-start gap-2.5 p-3 bg-[#4A0A00]/80 border border-[#F6EAD8]/20 cursor-pointer">
@@ -611,7 +611,7 @@ export function EnquiryForm({
                   <span className="text-xs text-[#F6EAD8]">
                     <strong className="block font-medium">Mailing Address</strong>
                     <span className="text-[#F6EAD8]/65 text-[11px]">
-                      Mail &amp; courier receipt (provider-confirmed)
+                      Commercial mailing &amp; courier service
                     </span>
                   </span>
                 </label>
@@ -624,9 +624,9 @@ export function EnquiryForm({
                     className="mt-0.5 accent-[#C59B6D]"
                   />
                   <span className="text-xs text-[#F6EAD8]">
-                    <strong className="block font-medium">Registered-Office Use</strong>
+                    <strong className="block font-medium">Registered-Office Request</strong>
                     <span className="text-[#F6EAD8]/65 text-[11px]">
-                      MCA / ROC filing (provider-confirmed)
+                      Subject to provider acceptance &amp; KYC
                     </span>
                   </span>
                 </label>
@@ -639,13 +639,16 @@ export function EnquiryForm({
                     className="mt-0.5 accent-[#C59B6D]"
                   />
                   <span className="text-xs text-[#F6EAD8]">
-                    <strong className="block font-medium">GST Registration Use</strong>
+                    <strong className="block font-medium">GST-Related Request</strong>
                     <span className="text-[#F6EAD8]/65 text-[11px]">
-                      GST / APOB kit (provider-confirmed)
+                      Subject to provider acceptance &amp; verification
                     </span>
                   </span>
                 </label>
               </div>
+              <p className="mt-2.5 text-[11px] text-[#F6EAD8]/70 leading-relaxed">
+                <strong className="text-[#C59B6D]">Disclaimer:</strong> Tatva provides a mailing address service only and does not claim registered-office or GST use. Any registered-office or GST-related use is subject to provider acceptance, document verification, and applicable legal requirements.
+              </p>
             </div>
 
             <div className="grid grid-cols-1 sm:grid-cols-2 gap-4">

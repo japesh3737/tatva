@@ -20,18 +20,9 @@ type ListingWithRelations = Prisma.WorkspaceListingGetPayload<{
   };
 }>;
 
-function formatPublicPriceLabel(
-  baseRate: Prisma.Decimal | null,
-  currency: string,
-  priceUnit: string,
-  pricingLabel: string
-): string {
-  if (baseRate === null || baseRate === undefined) {
-    return "Enquire for pricing";
-  }
-  const formatted = Number(baseRate).toLocaleString("en-IN");
-  const symbol = currency === "INR" ? "₹" : `${currency} `;
-  return `${symbol}${formatted} / ${priceUnit.replace(/_/g, " ").toLowerCase()}` || pricingLabel;
+function formatPublicPriceLabel(): string {
+  // Launch pricing policy: never expose prices publicly; keep price fields in admin for later.
+  return "Enquire for pricing";
 }
 
 function mapDbListingToPublic(row: ListingWithRelations): SpaceListing {
@@ -69,12 +60,7 @@ function mapDbListingToPublic(row: ListingWithRelations): SpaceListing {
     microMarket: row.microMarket,
     addressLine: row.addressLine,
     summary: row.summary,
-    pricingNote: formatPublicPriceLabel(
-      row.baseRate,
-      row.currency,
-      row.priceUnit,
-      row.pricingLabel
-    ),
+    pricingNote: formatPublicPriceLabel(),
     capacityLabel: row.capacityLabel,
     availabilityLabel: row.availabilityLabel,
     featured: row.featured,

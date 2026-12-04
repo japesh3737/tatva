@@ -199,20 +199,23 @@ export default async function SpaceDetailPage({
               <div className="p-4 bg-[#320700]/80 border-l-2 border-[#C59B6D] flex items-start gap-3 text-xs text-[#F6EAD8]/85 font-light">
                 <ShieldCheck className="w-4 h-4 text-[#C59B6D] shrink-0 mt-0.5" />
                 <span>
-                  {space.availabilityLabel}. Final commercial terms and custom pricing are shared directly after reviewing your enquiry or booking request.
+                  {space.availabilityLabel}. Enquire for pricing — final commercial terms and availability are shared directly after reviewing your enquiry or booking request.
                 </span>
               </div>
             </div>
 
-            {/* Separate Provider-Confirmed Virtual Address Items */}
+            {/* Mailing Address Service & Use-Case Disclaimer */}
             {va && (
               <div className="bg-[#320700]/80 border border-[#C59B6D]/40 p-6 sm:p-8 space-y-4">
                 <h2 className="text-xs font-mono uppercase tracking-[0.25em] text-[#C59B6D]">
-                  Virtual Address Services (Separate Provider-Confirmed Items)
+                  Mailing Address Service Only — Use-Case Disclaimer
                 </h2>
+                <p className="text-xs text-[#F6EAD8]/80 font-light leading-relaxed">
+                  Tatva presents a commercial mailing address service only and does not claim registered-office or GST use. Any registered-office or GST-related use is subject to provider acceptance, document verification, and applicable legal requirements.
+                </p>
                 <div className="grid grid-cols-1 sm:grid-cols-3 gap-4 text-xs">
                   <div className="p-4 bg-[#4A0A00] border border-[#F6EAD8]/15 space-y-1.5">
-                    <div className="font-medium text-[#F6EAD8]">Mailing Address</div>
+                    <div className="font-medium text-[#F6EAD8]">Mailing Address Service</div>
                     <div className="font-mono text-[10px] text-[#C59B6D] uppercase">
                       {va.mailingAddressConfirmedByProvider
                         ? "Provider Confirmed"
@@ -226,12 +229,12 @@ export default async function SpaceDetailPage({
                   </div>
 
                   <div className="p-4 bg-[#4A0A00] border border-[#F6EAD8]/15 space-y-1.5">
-                    <div className="font-medium text-[#F6EAD8]">Registered-Office Use</div>
+                    <div className="font-medium text-[#F6EAD8]">Registered-Office Request</div>
                     <div className="font-mono text-[10px] text-[#C59B6D] uppercase">
                       {va.registeredOfficeConfirmedByProvider
-                        ? "Provider Confirmed"
+                        ? "Subject to KYC & Law"
                         : va.registeredOfficeAvailable
-                        ? "Pending Provider Confirmation"
+                        ? "Request Basis Only"
                         : "Not Offered"}
                     </div>
                     {va.registeredOfficeNotes && (
@@ -240,12 +243,12 @@ export default async function SpaceDetailPage({
                   </div>
 
                   <div className="p-4 bg-[#4A0A00] border border-[#F6EAD8]/15 space-y-1.5">
-                    <div className="font-medium text-[#F6EAD8]">GST Registration Use</div>
+                    <div className="font-medium text-[#F6EAD8]">GST-Related Request</div>
                     <div className="font-mono text-[10px] text-[#C59B6D] uppercase">
                       {va.gstConfirmedByProvider
-                        ? "Provider Confirmed"
+                        ? "Subject to KYC & Law"
                         : va.gstRegistrationAvailable
-                        ? "Pending Provider Confirmation"
+                        ? "Request Basis Only"
                         : "Not Offered"}
                     </div>
                     {va.gstNotes && <p className="text-[#F6EAD8]/70 font-light">{va.gstNotes}</p>}

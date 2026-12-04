@@ -69,35 +69,35 @@ export function SpaceCard({ space }: { space: SpaceListing }) {
           {va && (
             <div className="p-3 bg-[#320700]/75 border border-[#C59B6D]/25 space-y-1.5 text-[11px]">
               <div className="font-mono uppercase tracking-wider text-[#C59B6D] text-[10px]">
-                Separate Provider-Confirmed Items
+                Mailing Address Service (Subject to Verification)
               </div>
               <div className="flex items-center justify-between gap-2">
                 <span className="text-[#F6EAD8]/80">Mailing Address</span>
                 <span className="font-mono text-[10px] text-[#C59B6D]">
                   {va.mailingAddressConfirmedByProvider
-                    ? "Confirmed"
+                    ? "Available"
                     : va.mailingAddressAvailable
                     ? "Pending Confirmation"
                     : "Not Offered"}
                 </span>
               </div>
               <div className="flex items-center justify-between gap-2">
-                <span className="text-[#F6EAD8]/80">Registered-Office Use</span>
+                <span className="text-[#F6EAD8]/80">Registered-Office Request</span>
                 <span className="font-mono text-[10px] text-[#C59B6D]">
                   {va.registeredOfficeConfirmedByProvider
-                    ? "Confirmed"
+                    ? "Subject to KYC & Law"
                     : va.registeredOfficeAvailable
-                    ? "Pending Confirmation"
+                    ? "Request Basis Only"
                     : "Not Offered"}
                 </span>
               </div>
               <div className="flex items-center justify-between gap-2">
-                <span className="text-[#F6EAD8]/80">GST Registration Use</span>
+                <span className="text-[#F6EAD8]/80">GST-Related Request</span>
                 <span className="font-mono text-[10px] text-[#C59B6D]">
                   {va.gstConfirmedByProvider
-                    ? "Confirmed"
+                    ? "Subject to KYC & Law"
                     : va.gstRegistrationAvailable
-                    ? "Pending Confirmation"
+                    ? "Request Basis Only"
                     : "Not Offered"}
                 </span>
               </div>

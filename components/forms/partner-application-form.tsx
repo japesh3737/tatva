@@ -174,7 +174,7 @@ export function PartnerApplicationForm({
             Thank You for Applying to Partner with Tatva
           </h3>
           <p className="text-sm text-[#F6EAD8]/80 font-light max-w-lg mx-auto leading-relaxed">
-            Your application has been saved to our database and routed to our onboarding team. Any uploaded documents and photos are stored in private, non-public storage for verification.
+            Your application has been saved under the <strong className="text-[#F6EAD8]">Payment Pending / Contact Tatva</strong> path and routed to our onboarding team. A one-time registration fee applies — Tatva will share the applicable amount and package with you before any payment.
           </p>
         </div>
 
@@ -185,6 +185,10 @@ export function PartnerApplicationForm({
               PARTNER REF
             </span>
             <span className="text-[#C59B6D] font-semibold">{receipt.referenceId}</span>
+          </div>
+          <div className="flex items-center justify-between gap-2 border-b border-[#F6EAD8]/10 pb-2">
+            <span className="text-[#F6EAD8]/60">PAYMENT PATH</span>
+            <span className="text-[#C59B6D]">Payment Pending / Contact Tatva</span>
           </div>
           <div className="flex items-center justify-between gap-2 border-b border-[#F6EAD8]/10 pb-2">
             <span className="text-[#F6EAD8]/60">ORGANIZATION</span>
@@ -445,10 +449,10 @@ export function PartnerApplicationForm({
             onChange={(e) => setPackageSlug(e.target.value)}
             className="w-full bg-[#320700] border border-[#F6EAD8]/25 text-[#F6EAD8] px-4 py-2.5 text-sm focus:outline-none focus:border-[#C59B6D]"
           >
-            <option value="">Discuss with Onboarding Team</option>
-            <option value="founding">Founding Partner [Placeholder Tier]</option>
-            <option value="standard">Standard Partner [Placeholder Tier]</option>
-            <option value="premium">Premium Partner [Placeholder Tier]</option>
+            <option value="">Share Package &amp; Fee with Me (Enquire)</option>
+            <option value="founding">Founding Partner (Fee shared by Tatva)</option>
+            <option value="standard">Standard Partner (Fee shared by Tatva)</option>
+            <option value="premium">Premium Partner (Fee shared by Tatva)</option>
           </select>
         </div>
         <div>
@@ -528,9 +532,18 @@ export function PartnerApplicationForm({
           rows={3}
           value={spaceHighlights}
           onChange={(e) => setSpaceHighlights(e.target.value)}
-          placeholder="Specify separately if you can confirm Mailing Address, Registered-Office use, and GST registration use; plus parking, metro access, or fit-out needs..."
+          placeholder="Specify Mailing Address handling details, whether separate Registered-Office or GST-related requests may be considered subject to KYC/legal requirements, plus parking or metro access..."
           className="w-full bg-[#320700]/80 border border-[#F6EAD8]/25 text-[#F6EAD8] placeholder-[#F6EAD8]/30 px-4 py-2.5 text-sm focus:outline-none focus:border-[#C59B6D] resize-none"
         />
+      </div>
+
+      <div className="p-4 bg-[#320700]/85 border border-[#C59B6D]/40 text-xs text-[#F6EAD8]/85 leading-relaxed">
+        <strong className="text-[#C59B6D] uppercase tracking-wider font-mono block mb-1">
+          One-Time Registration Fee — Payment Pending / Contact Tatva
+        </strong>
+        <span>
+          A one-time registration fee applies upon partner onboarding, with the applicable amount and package shared directly by Tatva before any payment. No online payment is collected on this form.
+        </span>
       </div>
 
       <label className="flex items-start gap-3 p-3.5 bg-[#320700]/70 border border-[#F6EAD8]/15 text-xs text-[#F6EAD8]/85 cursor-pointer">

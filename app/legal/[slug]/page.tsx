@@ -115,7 +115,7 @@ export default async function LegalPage({
             <AlertTriangle className="w-4 h-4 text-[#C59B6D] shrink-0 mt-0.5" />
             <div>
               <strong className="text-[#C59B6D] uppercase tracking-wider font-mono block mb-1">
-                Placeholder Legal Text — Pending Legal Counsel Sign-Off
+                Draft Legal Document — Pending Legal Counsel Sign-Off
               </strong>
               <span>
                 This document is editable directly in Admin → Settings &amp; Legal without code changes.

@@ -199,53 +199,41 @@ export function HomePageView({
           </div>
         </section>
 
-        {/* 4. FEATURED SPACES SHOWCASE (Admin-Managed Published Inventory) */}
-        <section
-          id="featured-spaces"
-          className="section-deferred py-20 sm:py-28 bg-[#3B0700]/70 border-t border-[#F6EAD8]/15 px-6 sm:px-12"
-        >
-          <div className="max-w-7xl mx-auto">
-            <div className="flex flex-col md:flex-row md:items-end justify-between gap-6 mb-14">
-              <div>
-                <span className="text-[11px] font-mono uppercase tracking-[0.32em] text-[#C59B6D] block mb-2">
-                  Featured Inventory • चयनित स्थान
-                </span>
-                <h2
-                  className="text-3xl sm:text-5xl font-normal text-[#F6EAD8]"
-                  style={{ fontFamily: "Georgia, 'Times New Roman', serif" }}
-                >
-                  Featured Curated Spaces
-                </h2>
-              </div>
-              <Link
-                href="/cities"
-                className="text-xs font-mono uppercase tracking-[0.22em] text-[#C59B6D] hover:text-[#F6EAD8] transition-colors"
-              >
-                Explore All Cities →
-              </Link>
-            </div>
-
-            {featuredSpaces.length === 0 ? (
-              <div className="p-10 bg-[#320700]/70 border border-[#F6EAD8]/15 text-center space-y-4">
-                <p className="text-sm text-[#F6EAD8]/80 font-light">
-                  Published featured spaces appear here once approved and published in Admin. Send an enquiry for curated off-market options.
-                </p>
+        {/* 4. FEATURED SPACES SHOWCASE (Hidden when empty; Admin-Managed Published Inventory) */}
+        {featuredSpaces.length > 0 && (
+          <section
+            id="featured-spaces"
+            className="section-deferred py-20 sm:py-28 bg-[#3B0700]/70 border-t border-[#F6EAD8]/15 px-6 sm:px-12"
+          >
+            <div className="max-w-7xl mx-auto">
+              <div className="flex flex-col md:flex-row md:items-end justify-between gap-6 mb-14">
+                <div>
+                  <span className="text-[11px] font-mono uppercase tracking-[0.32em] text-[#C59B6D] block mb-2">
+                    Featured Inventory • चयनित स्थान
+                  </span>
+                  <h2
+                    className="text-3xl sm:text-5xl font-normal text-[#F6EAD8]"
+                    style={{ fontFamily: "Georgia, 'Times New Roman', serif" }}
+                  >
+                    Featured Curated Spaces
+                  </h2>
+                </div>
                 <Link
-                  href="/enquire"
-                  className="inline-block px-6 py-3 bg-[#C59B6D] text-[#320700] text-xs uppercase tracking-[0.2em] font-semibold"
+                  href="/cities"
+                  className="text-xs font-mono uppercase tracking-[0.22em] text-[#C59B6D] hover:text-[#F6EAD8] transition-colors"
                 >
-                  Send Enquiry
+                  Explore All Cities →
                 </Link>
               </div>
-            ) : (
+
               <div className="grid grid-cols-1 md:grid-cols-2 lg:grid-cols-3 gap-8">
                 {featuredSpaces.map((space) => (
                   <SpaceCard key={space.slug} space={space} />
                 ))}
               </div>
-            )}
-          </div>
-        </section>
+            </div>
+          </section>
+        )}
 
         {/* 5. CITY DIRECTORY PREVIEW */}
         <section

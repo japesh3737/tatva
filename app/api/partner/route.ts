@@ -219,8 +219,9 @@ export async function POST(request: Request) {
     ]);
 
     const verticalTags = data.verticals.map((v) => getVerticalTag(v));
-    const initialPaymentStatus =
-      packagePlan?.fee && Number(packagePlan.fee) > 0 ? "PENDING" : "NOT_REQUIRED";
+    // Launch policy: one-time registration fee is shared offline before payment;
+    // all applications enter on the "payment pending / contact Tatva" path.
+    const initialPaymentStatus = "PENDING" as const;
 
     const now = new Date();
     const retentionUntil = new Date(now.getTime() + 365 * 24 * 60 * 60 * 1000);

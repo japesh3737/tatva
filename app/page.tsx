@@ -7,7 +7,7 @@ export const dynamic = "force-dynamic";
 export const metadata: Metadata = {
   title: "Tatva | Curated Workspaces & Bespoke Interior Architecture",
   description:
-    "Discover provider-confirmed virtual addresses, coworking spaces, executive meeting rooms, private offices, and bespoke interior architecture with Tatva.",
+    "Discover commercial mailing addresses, coworking spaces, executive meeting rooms, private offices, and bespoke interior architecture with Tatva.",
   alternates: { canonical: "/" },
 };
 

@@ -86,6 +86,15 @@ export default async function ListYourSpacePage() {
               ))}
             </ul>
 
+            <div className="p-4 bg-[#320700]/85 border border-[#C59B6D]/45 text-xs text-[#F6EAD8]/85 leading-relaxed space-y-1">
+              <strong className="text-[#C59B6D] uppercase tracking-wider font-mono block">
+                Registration Fee &amp; Offline Onboarding Path
+              </strong>
+              <p>
+                A <strong className="text-[#F6EAD8]">one-time registration fee</strong> applies for approved space onboarding. No online payment is collected on this site — your application starts on the <strong className="text-[#F6EAD8]">Payment Pending / Contact Tatva</strong> path, and the exact amount and package are shared by Tatva before any payment.
+              </p>
+            </div>
+
             <div className="flex flex-wrap items-center gap-4 pt-2">
               <a
                 href="#partner-application"

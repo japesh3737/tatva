@@ -91,29 +91,29 @@ export const VERTICALS: VerticalDefinition[] = [
     title: "Virtual Addresses",
     hindiTitle: "आभासी व्यापार पता",
     shortTitle: "Virtual Addresses",
-    tagline: "Separate Provider-Confirmed Commercial Address Options",
+    tagline: "Commercial Mailing Address Service",
     description:
-      "Establish a business presence across commercial districts without leasing physical square footage. Mailing address, MCA/ROC registered-office use, and GST registration use are offered as separate, provider-confirmed items subject to KYC and property verification.",
+      "Establish a business presence across commercial districts without leasing physical square footage. Tatva presents a commercial mailing address service only; any registered-office or GST-related use is subject to provider acceptance, document verification, and applicable legal requirements.",
     idealFor: [
-      "Teams needing a commercial Mailing Address for business correspondence & couriers",
-      "Entities seeking provider-confirmed Registered-Office use (MCA / ROC)",
-      "Businesses requiring separate provider-confirmed GST / APOB documentation",
+      "Teams needing a commercial Mailing Address for business mail & couriers",
+      "Entities submitting a separate Registered-Office request (subject to provider acceptance, KYC & legal compliance)",
+      "Businesses submitting a separate GST-related request (subject to provider acceptance, verification & legal compliance)",
     ],
     keyFeatures: [
       {
-        title: "01. Mailing Address (Separate Item)",
+        title: "01. Mailing Address Service",
         detail:
-          "Front-desk mail & courier receipt, digital alerts, and forwarding—available independently where confirmed by the space provider.",
+          "Front-desk mail & courier receipt, alerts, and collection/forwarding as offered by the space provider.",
       },
       {
-        title: "02. Registered-Office Use (Provider-Confirmed)",
+        title: "02. Registered-Office Request (Subject to Verification)",
         detail:
-          "MCA / ROC registered-office eligibility is separately verified and confirmed per property before onboarding.",
+          "Registered-office use is not claimed or guaranteed; requests are evaluated separately subject to provider acceptance, KYC, and legal requirements.",
       },
       {
-        title: "03. GST Registration Use (Provider-Confirmed)",
+        title: "03. GST-Related Request (Subject to Verification)",
         detail:
-          "GST / APOB compliance documentation (NOC, rent agreement, utility bill) is issued only for provider-confirmed addresses following KYC.",
+          "GST-related use is not claimed or guaranteed; requests are evaluated separately subject to provider acceptance, document verification, and legal requirements.",
       },
     ],
     heroImage: "/project-photos/turnkey/WhatsApp Image 2026-09-24 at 8.26.16 PM.jpeg",

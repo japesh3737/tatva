@@ -86,10 +86,10 @@ export default async function EnquirePage({
                 <ShieldCheck className="w-4 h-4 text-[#C59B6D] shrink-0 mt-1" />
                 <div>
                   <div className="text-xs font-mono uppercase tracking-wider text-[#F6EAD8]">
-                    Separate Virtual Address Disclosures
+                    Virtual Address Use-Case Disclaimer
                   </div>
                   <p className="text-xs text-[#F6EAD8]/70 font-light mt-1">
-                    Mailing address, registered-office use, and GST registration use are handled as separate, provider-confirmed items.
+                    Mailing address service only. Mailing, registered-office requests, and GST-related requests stay separate; any registered-office or GST use is subject to provider acceptance, document verification, and applicable legal requirements.
                   </p>
                 </div>
               </div>

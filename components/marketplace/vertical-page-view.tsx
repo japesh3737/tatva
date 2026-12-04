@@ -86,12 +86,21 @@ export function VerticalPageView({
                 <span>Send Enquiry</span>
                 <ArrowRight className="w-4 h-4" />
               </a>
-              <a
-                href="#listings"
-                className="px-7 py-3.5 border border-[#F6EAD8]/30 text-[#F6EAD8] hover:border-[#F6EAD8] text-xs uppercase tracking-[0.22em] transition-colors"
-              >
-                Browse {spaces.length} Curated Spaces
-              </a>
+              {spaces.length > 0 ? (
+                <a
+                  href="#listings"
+                  className="px-7 py-3.5 border border-[#F6EAD8]/30 text-[#F6EAD8] hover:border-[#F6EAD8] text-xs uppercase tracking-[0.22em] transition-colors"
+                >
+                  Browse {spaces.length} Curated Spaces
+                </a>
+              ) : (
+                <Link
+                  href="/list-your-space"
+                  className="px-7 py-3.5 border border-[#F6EAD8]/30 text-[#F6EAD8] hover:border-[#F6EAD8] text-xs uppercase tracking-[0.22em] transition-colors"
+                >
+                  List Your Space
+                </Link>
+              )}
             </div>
           </div>
 
@@ -107,7 +116,7 @@ export function VerticalPageView({
               <div className="absolute inset-0 bg-gradient-to-t from-[#320700]/75 via-transparent to-transparent" />
               <div className="absolute bottom-4 left-4 right-4 flex items-center justify-between text-[10px] font-mono uppercase tracking-widest text-[#C59B6D]">
                 <span>TAG: {vertical.tag}</span>
-                <span>CUSTOM QUOTE ON ENQUIRY</span>
+                <span>ENQUIRE FOR PRICING</span>
               </div>
             </div>
           </div>
@@ -190,31 +199,34 @@ export function VerticalPageView({
           <div className="mb-10 p-6 bg-[#320700]/80 border border-[#C59B6D]/40 space-y-4">
             <div className="flex items-center gap-2 text-xs font-mono uppercase tracking-[0.22em] text-[#C59B6D]">
               <ShieldCheck className="w-4 h-4" />
-              <span>Separate Provider-Confirmed Virtual Address Items</span>
+              <span>Mailing Address Service Only — Use-Case Disclaimer</span>
             </div>
+            <p className="text-xs text-[#F6EAD8]/85 font-light leading-relaxed">
+              Tatva offers a <strong className="text-[#F6EAD8]">commercial mailing address service only</strong> and does not claim or guarantee registered-office or GST registration eligibility. Any registered-office or GST-related use is subject to provider acceptance, document verification, and applicable legal requirements.
+            </p>
             <div className="grid grid-cols-1 md:grid-cols-3 gap-4 text-xs text-[#F6EAD8]/85 font-light">
               <div className="p-4 bg-[#4A0A00]/80 border border-[#F6EAD8]/15">
                 <strong className="text-[#C59B6D] block uppercase tracking-wider font-mono mb-1">
-                  1. Mailing Address
+                  1. Mailing Address Service
                 </strong>
                 <span>
-                  Commercial address for mail &amp; courier handling. Confirmed separately by the space operator.
+                  Commercial street address for mail &amp; courier receipt and handling as confirmed by the provider.
                 </span>
               </div>
               <div className="p-4 bg-[#4A0A00]/80 border border-[#F6EAD8]/15">
                 <strong className="text-[#C59B6D] block uppercase tracking-wider font-mono mb-1">
-                  2. Registered-Office Use
+                  2. Registered-Office Request
                 </strong>
                 <span>
-                  MCA / ROC company registration eligibility, subject to separate provider confirmation &amp; KYC.
+                  Evaluated as a separate request only; not guaranteed and subject to provider acceptance, KYC, and legal rules.
                 </span>
               </div>
               <div className="p-4 bg-[#4A0A00]/80 border border-[#F6EAD8]/15">
                 <strong className="text-[#C59B6D] block uppercase tracking-wider font-mono mb-1">
-                  3. GST Registration Use
+                  3. GST-Related Request
                 </strong>
                 <span>
-                  GST / APOB compliance pack (NOC, rent agreement, utility bill) issued only when confirmed by the provider.
+                  Evaluated as a separate request only; not guaranteed and subject to provider acceptance, verification, and legal rules.
                 </span>
               </div>
             </div>
@@ -258,16 +270,24 @@ export function VerticalPageView({
         </div>
 
         {filteredSpaces.length === 0 ? (
-          <div className="p-12 bg-[#320700]/70 border border-[#F6EAD8]/15 text-center space-y-4">
-            <p className="text-sm text-[#F6EAD8]/80 font-light">
-              No listed spaces match your filter yet. Send us an enquiry and our concierge team will source options in your preferred micro-market.
+          <div className="p-12 bg-[#320700]/70 border border-[#F6EAD8]/15 text-center space-y-5">
+            <p className="text-sm text-[#F6EAD8]/80 font-light max-w-xl mx-auto">
+              No listed spaces are published in this vertical yet. Send an enquiry below for custom sourcing, or apply to list your commercial space with Tatva.
             </p>
-            <a
-              href="#vertical-enquiry"
-              className="inline-block px-6 py-3 bg-[#C59B6D] text-[#320700] text-xs uppercase tracking-[0.2em] font-semibold"
-            >
-              Send Enquiry
-            </a>
+            <div className="flex flex-wrap items-center justify-center gap-3">
+              <a
+                href="#vertical-enquiry"
+                className="inline-block px-6 py-3 bg-[#C59B6D] text-[#320700] hover:bg-[#F6EAD8] text-xs uppercase tracking-[0.2em] font-semibold transition-colors"
+              >
+                Send Enquiry
+              </a>
+              <Link
+                href="/list-your-space"
+                className="inline-block px-6 py-3 border border-[#F6EAD8]/30 text-[#F6EAD8] hover:border-[#F6EAD8] text-xs uppercase tracking-[0.2em] transition-colors"
+              >
+                List Your Space
+              </Link>
+            </div>
           </div>
         ) : (
           <div className="grid grid-cols-1 md:grid-cols-2 lg:grid-cols-3 gap-8">
